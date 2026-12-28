@@ -45,21 +45,60 @@ for(let i=0;i<38;i++){
  stone.position.set(x,heightAt(x,z)+.15,z);stone.scale.y=.55;stone.rotation.set(Math.random(),Math.random(),Math.random());stone.castShadow=true;scene.add(stone);
 }
 
-// A simple low-poly goblin: enough to test movement and enemy pursuit.
+// Fully articulated low-poly goblins with walking and attack animations.
 const goblins=[];
 function makeGoblin(x,z){
  const g=new THREE.Group();
  const skin=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1,flatShading:true});
+ const bellyMat=new THREE.MeshStandardMaterial({color:0x899e59,roughness:1,flatShading:true});
  const dark=new THREE.MeshStandardMaterial({color:0x35452c,roughness:1,flatShading:true});
+ const leather=new THREE.MeshStandardMaterial({color:0x59402b,roughness:1,flatShading:true});
+ const cloth=new THREE.MeshStandardMaterial({color:0x766044,roughness:1,flatShading:true});
  const eye=new THREE.MeshStandardMaterial({color:0xe9d9a0,emissive:0x332200});
- const body=new THREE.Mesh(new THREE.ConeGeometry(.48,.95,6),dark);body.position.y=.75;body.rotation.x=Math.PI;g.add(body);
- const head=new THREE.Mesh(new THREE.DodecahedronGeometry(.39,0),skin);head.position.set(0,1.42,0);head.scale.set(1,.85,.85);g.add(head);
+ const black=new THREE.MeshStandardMaterial({color:0x201c17,roughness:1});
+ const mesh=(geo,mat,parent,pos,scale)=>{const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(scale)m.scale.set(...scale);parent.add(m);return m;};
+ // Torso, shoulders, belly and a leather belt.
+ mesh(new THREE.DodecahedronGeometry(.48,1),dark,g,[0,.91,0],[.82,1.12,.62]);
+ mesh(new THREE.SphereGeometry(.32,8,6),bellyMat,g,[0,.88,.285],[1,.9,.72]);
+ mesh(new THREE.BoxGeometry(.7,.12,.58),leather,g,[0,.53,0]);
+ mesh(new THREE.DodecahedronGeometry(.12,0),dark,g,[0,.49,0],[1.5,.75,1.2]);
+ // Head, jaw, nose, ears and eyes.
+ const head=new THREE.Group();head.position.set(0,1.48,.02);g.add(head);
+ mesh(new THREE.DodecahedronGeometry(.34,0),skin,head,[0,0,0],[1,.9,.88]);
+ mesh(new THREE.BoxGeometry(.34,.17,.3),dark,head,[0,-.19,.13]);
+ mesh(new THREE.ConeGeometry(.09,.2,5),skin,head,[0,-.01,.31],[1,1,1]).rotation.x=Math.PI/2;
  for(const side of [-1,1]){
-  const ear=new THREE.Mesh(new THREE.ConeGeometry(.13,.52,4),skin);ear.position.set(side*.42,1.48,0);ear.rotation.z=-side*1.05;g.add(ear);
-  const e=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),eye);e.position.set(side*.14,1.48,.33);g.add(e);
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.48,3,5),skin);arm.position.set(side*.43,.78,.05);arm.rotation.z=side*.45;g.add(arm);
+  const ear=mesh(new THREE.ConeGeometry(.13,.48,4),skin,head,[side*.36,.08,-.02]);
+  ear.rotation.z=-side*1.05;ear.rotation.x=-.18;
+  mesh(new THREE.SphereGeometry(.052,7,5),eye,head,[side*.13,.045,.29]);
+  mesh(new THREE.SphereGeometry(.022,6,4),black,head,[side*.13,.045,.333]);
  }
- g.position.set(x,heightAt(x,z),z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);goblins.push({mesh:g,speed:1.05+Math.random()*.35,phase:Math.random()*6,hp:3});
+ // Arms pivot at shoulders; forearms and fists follow the upper arms.
+ const arms=[];
+ for(const side of [-1,1]){
+  const shoulder=new THREE.Group();shoulder.position.set(side*.39,1.16,0);g.add(shoulder);
+  const upper=mesh(new THREE.CapsuleGeometry(.115,.34,3,5),skin,shoulder,[0,-.23,0]);
+  upper.rotation.z=-side*.12;
+  const elbow=new THREE.Group();elbow.position.set(0,-.42,.015);shoulder.add(elbow);
+  mesh(new THREE.CapsuleGeometry(.095,.29,3,5),skin,elbow,[0,-.19,.015]);
+  mesh(new THREE.DodecahedronGeometry(.115,0),skin,elbow,[0,-.39,.075],[1,1,.9]);
+  mesh(new THREE.BoxGeometry(.16,.12,.2),leather,shoulder,[0,-.06,0]);
+  arms.push({shoulder,elbow,side});
+ }
+ // Short, jointed legs with broad feet.
+ const legs=[];
+ for(const side of [-1,1]){
+  const hip=new THREE.Group();hip.position.set(side*.19,.48,0);g.add(hip);
+  mesh(new THREE.CapsuleGeometry(.13,.31,3,5),cloth,hip,[0,-.2,0]);
+  const knee=new THREE.Group();knee.position.set(0,-.39,0);hip.add(knee);
+  mesh(new THREE.CapsuleGeometry(.105,.29,3,5),skin,knee,[0,-.18,0]);
+  mesh(new THREE.BoxGeometry(.23,.13,.36),leather,knee,[0,-.34,.12]);
+  legs.push({hip,knee,side});
+ }
+ g.position.set(x,heightAt(x,z),z);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ scene.add(g);
+ goblins.push({mesh:g,head,arms,legs,speed:1.05+Math.random()*.35,phase:Math.random()*6,hp:3,attackCooldown:.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1});
 }
 for(let i=0;i<7;i++){const a=Math.random()*Math.PI*2,r=13+Math.random()*13;makeGoblin(Math.cos(a)*r,Math.sin(a)*r);}
 document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
@@ -192,10 +231,50 @@ function animate(now){
   damageCooldown-=dt;
   for(const enemy of goblins){
    const p=enemy.mesh.position;const dx=camera.position.x-p.x,dz=camera.position.z-p.z;const dist=Math.hypot(dx,dz);
-   if(dist>1.25){p.x+=dx/dist*enemy.speed*dt;p.z+=dz/dist*enemy.speed*dt;}
+   const moving=dist>1.3;
+   if(moving){p.x+=dx/dist*enemy.speed*dt;p.z+=dz/dist*enemy.speed*dt;}
    p.y=heightAt(p.x,p.z);enemy.mesh.rotation.y=Math.atan2(dx,dz);
-   enemy.mesh.position.y+=Math.sin(now*.006+enemy.phase)*.025;
-   if(dist<1.45&&damageCooldown<=0){health=Math.max(0,health-7);damageCooldown=.65;document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);document.querySelector('#health').textContent='ЗДОРОВЬЕ: '+health;}
+   const walk=Math.sin(now*.009+enemy.phase);
+   enemy.mesh.position.y+=Math.sin(now*.006+enemy.phase)*.0008;
+   enemy.attackCooldown-=dt;
+   if(dist<1.55&&enemy.attackCooldown<=0&&enemy.attackTime<=0){
+    enemy.attackTime=.58;enemy.attackHit=false;enemy.attackSide=Math.random()<.5?-1:1;enemy.attackCooldown=1.15+Math.random()*.35;
+   }
+   if(enemy.attackTime>0){
+    enemy.attackTime=Math.max(0,enemy.attackTime-dt);
+    const t=1-enemy.attackTime/.58;
+    const wind=Math.sin(Math.min(1,t/.42)*Math.PI*.5);
+    const strike=Math.sin(Math.max(0,Math.min(1,(t-.42)/.38))*Math.PI*.5);
+    const arm=enemy.arms.find(a=>a.side===enemy.attackSide);
+    arm.shoulder.rotation.x=-.95*wind+1.55*strike;
+    arm.shoulder.rotation.z=-enemy.attackSide*(.5*wind+.12*strike);
+    arm.elbow.rotation.x=-.35*wind-.65*strike;
+    enemy.head.rotation.x=.12+strike*.18;
+    enemy.mesh.rotation.x=-.10*strike;
+    if(t>.72&&!enemy.attackHit&&dist<1.8){
+     enemy.attackHit=true;
+     if(damageCooldown<=0){
+      health=Math.max(0,health-7);damageCooldown=.65;
+      document.querySelector('#hurt').style.opacity='.22';
+      setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);
+      document.querySelector('#health').textContent='ЗДОРОВЬЕ: '+health;
+     }
+    }
+   }else{
+    enemy.mesh.rotation.x=THREE.MathUtils.lerp(enemy.mesh.rotation.x,0,Math.min(1,dt*10));
+    enemy.head.rotation.x=THREE.MathUtils.lerp(enemy.head.rotation.x,0,Math.min(1,dt*10));
+    for(const arm of enemy.arms){
+     const swing=moving?walk*.48:0;
+     arm.shoulder.rotation.x=THREE.MathUtils.lerp(arm.shoulder.rotation.x,swing,Math.min(1,dt*12));
+     arm.shoulder.rotation.z=THREE.MathUtils.lerp(arm.shoulder.rotation.z,-arm.side*.12,Math.min(1,dt*12));
+     arm.elbow.rotation.x=THREE.MathUtils.lerp(arm.elbow.rotation.x,0,Math.min(1,dt*12));
+    }
+   }
+   for(const leg of enemy.legs){
+    const swing=moving?Math.sin(now*.009+enemy.phase+(leg.side===1?Math.PI:0))*.62:0;
+    leg.hip.rotation.x=THREE.MathUtils.lerp(leg.hip.rotation.x,swing,Math.min(1,dt*14));
+    leg.knee.rotation.x=THREE.MathUtils.lerp(leg.knee.rotation.x,Math.max(0,-swing)*.75,Math.min(1,dt*14));
+   }
   }
   if(health===0){started=false;document.exitPointerLock?.();intro.style.display='flex';intro.querySelector('h1').textContent='ТЫ ПАЛ';intro.querySelectorAll('p')[0].textContent='Гоблины оказались сильнее.';startBtn.textContent='ЗАНОВО';startBtn.onclick=()=>location.reload();}
  }
