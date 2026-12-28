@@ -235,7 +235,6 @@ function attack(){
   sound(115,.11,'square',.055,-45);
   target.hp-=1;
   spawnBlood(target);
-  target.mesh.scale.setScalar(.88);
   const away=new THREE.Vector3(target.mesh.position.x-camera.position.x,0,target.mesh.position.z-camera.position.z).normalize();
   target.mesh.position.addScaledVector(away,.42);
   if(target.hp<=0){
