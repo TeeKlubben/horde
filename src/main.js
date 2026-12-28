@@ -77,29 +77,31 @@ const sleeveMat = new THREE.MeshStandardMaterial({color:0x66513b,roughness:1,fla
 const leatherMat = new THREE.MeshStandardMaterial({color:0x493326,roughness:1,flatShading:true});
 const steelMat = new THREE.MeshStandardMaterial({color:0xb9c2c3,metalness:.72,roughness:.3});
 const darkSteelMat = new THREE.MeshStandardMaterial({color:0x59666a,metalness:.65,roughness:.4});
-function taperedLimb(a,b,rA,rB,material){
+const weaponArm = new THREE.Group();
+arms.add(weaponArm);
+function taperedLimb(a,b,rA,rB,material,parent=arms){
  const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rB,rA,dir.length(),8,1),material);
  mesh.position.copy(start).add(end).multiplyScalar(.5);
- mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());arms.add(mesh);
+ mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());parent.add(mesh);
 }
-function makeForearm(side){
+function makeForearm(side,parent=arms){
  const elbow=[side*.57,-.62,-.72],wrist=[side*.43,-.34,-1.02];
- taperedLimb(elbow,wrist,.17,.125,sleeveMat);
+ taperedLimb(elbow,wrist,.17,.125,sleeveMat,parent);
  const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.132,.17,.12,8),leatherMat);
- cuff.position.set(side*.44,-.37,-.99);cuff.rotation.z=side*.28;arms.add(cuff);
+ cuff.position.set(side*.44,-.37,-.99);cuff.rotation.z=side*.28;parent.add(cuff);
  const hand=new THREE.Mesh(new THREE.BoxGeometry(.19,.22,.19),skinMat);
- hand.position.set(side*.42,-.25,-1.07);hand.rotation.z=side*.12;arms.add(hand);
- for(let i=0;i<4;i++){const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.035,.105,3,5),skinMat);finger.position.set(side*.42+(i-1.5)*.045,-.36,-1.13);finger.rotation.x=-.25;arms.add(finger);}
- const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.04,.11,3,5),skinMat);thumb.position.set(side*.29,-.27,-1.08);thumb.rotation.z=side*.9;arms.add(thumb);
+ hand.position.set(side*.42,-.25,-1.07);hand.rotation.z=side*.12;parent.add(hand);
+ for(let i=0;i<4;i++){const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.035,.105,3,5),skinMat);finger.position.set(side*.42+(i-1.5)*.045,-.36,-1.13);finger.rotation.x=-.25;parent.add(finger);}
+ const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.04,.11,3,5),skinMat);thumb.position.set(side*.29,-.27,-1.08);thumb.rotation.z=side*.9;parent.add(thumb);
 }
-makeForearm(-1);makeForearm(1);
+makeForearm(-1);makeForearm(1,weaponArm);
 
 // Sword: leather grip, crossguard and a tapered steel blade.
 const sword = new THREE.Group();
 sword.position.set(.48,-.31,-.92);
 sword.rotation.z=-.30;
-arms.add(sword);
+weaponArm.add(sword);
 const blade=new THREE.Mesh(new THREE.BoxGeometry(.085,.78,.032),steelMat);
 blade.position.set(0,.55,0);sword.add(blade);
 const tip=new THREE.Mesh(new THREE.ConeGeometry(.06,.16,4),steelMat);
@@ -113,7 +115,7 @@ grip.position.y=-.07;sword.add(grip);
 const pommel=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),darkSteelMat);
 pommel.position.y=-.23;sword.add(pommel);
 arms.visible=false;
-let attackCooldown=0,attackTime=0,attackDirection=1,attackVariant=0;
+let attackCooldown=0,attackTime=0,attackDirection=1,attackVariant=0;\nconst bloodParticles=[];\nfunction spawnBlood(enemy){\n const origin=new THREE.Vector3(enemy.mesh.position.x,enemy.mesh.position.y+1.05,enemy.mesh.position.z);\n for(let i=0;i<9;i++){\n  const particle=new THREE.Mesh(new THREE.DodecahedronGeometry(.045+Math.random()*.035,0),new THREE.MeshBasicMaterial({color:i%3===0?0x8d1010:0xc51f24}));\n  particle.position.copy(origin);scene.add(particle);\n  const velocity=new THREE.Vector3((Math.random()-.5)*3,1.1+Math.random()*2.5,(Math.random()-.5)*3);\n  bloodParticles.push({mesh:particle,velocity,life:.42+Math.random()*.28});\n }\n}
 
 const startBtn=document.querySelector('#start');
 let audioContext=null;
@@ -160,8 +162,8 @@ function animate(now){
  if(started&&document.pointerLockElement===renderer.domElement){
   arms.visible=true;
   attackCooldown=Math.max(0,attackCooldown-dt);
-  if(attackTime>0){attackTime=Math.max(0,attackTime-dt);const t=1-attackTime/.30,arc=Math.sin(t*Math.PI);sword.rotation.x=-arc*.95;sword.rotation.z=-.30+attackDirection*arc*.72;sword.rotation.y=attackDirection*arc*.42;}
-  else{sword.rotation.x=THREE.MathUtils.lerp(sword.rotation.x,0,Math.min(1,dt*13));sword.rotation.z=THREE.MathUtils.lerp(sword.rotation.z,-.30,Math.min(1,dt*13));sword.rotation.y=THREE.MathUtils.lerp(sword.rotation.y,0,Math.min(1,dt*13));}
+  if(attackTime>0){attackTime=Math.max(0,attackTime-dt);const t=1-attackTime/.30,arc=Math.sin(t*Math.PI);weaponArm.rotation.x=-arc*.82;weaponArm.rotation.z=attackDirection*arc*.62;weaponArm.rotation.y=attackDirection*arc*.34;}
+  else{weaponArm.rotation.x=THREE.MathUtils.lerp(weaponArm.rotation.x,0,Math.min(1,dt*13));weaponArm.rotation.z=THREE.MathUtils.lerp(weaponArm.rotation.z,0,Math.min(1,dt*13));weaponArm.rotation.y=THREE.MathUtils.lerp(weaponArm.rotation.y,0,Math.min(1,dt*13));}
   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
   const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
   const move=new THREE.Vector3();
@@ -175,6 +177,7 @@ function animate(now){
   camera.position.z=THREE.MathUtils.clamp(camera.position.z,-size/2+3,size/2-3);
   camera.position.y=heightAt(camera.position.x,camera.position.z)+1.7+jumpHeight;
   camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
+  for(let i=bloodParticles.length-1;i>=0;i--){const p=bloodParticles[i];p.life-=dt;p.velocity.y-=7*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.scale.multiplyScalar(Math.max(0,1-dt*1.5));if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();bloodParticles.splice(i,1);}}
   damageCooldown-=dt;
   for(const enemy of goblins){
    const p=enemy.mesh.position;const dx=camera.position.x-p.x,dz=camera.position.z-p.z;const dist=Math.hypot(dx,dz);
