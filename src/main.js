@@ -65,7 +65,7 @@ for(let i=0;i<7;i++){const a=Math.random()*Math.PI*2,r=13+Math.random()*13;makeG
 document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
 
 const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;
-let yaw=0,pitch=0;const velocity=new THREE.Vector3();
+let yaw=0,pitch=0;const velocity=new THREE.Vector3();let jumpHeight=0,jumpVelocity=0;
 const intro=document.querySelector('#intro'),cross=document.querySelector('#crosshair');
 
 // First-person arms and sword, attached to the camera so they follow the view.
@@ -77,45 +77,60 @@ const sleeveMat = new THREE.MeshStandardMaterial({color:0x66513b,roughness:1});
 const leatherMat = new THREE.MeshStandardMaterial({color:0x493326,roughness:1});
 const steelMat = new THREE.MeshStandardMaterial({color:0xb9c2c3,metalness:.72,roughness:.3});
 const darkSteelMat = new THREE.MeshStandardMaterial({color:0x59666a,metalness:.65,roughness:.4});
-function addArm(x,y,z,rotZ){
- const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,7),sleeveMat);
- arm.position.set(x,y,z);arm.rotation.z=rotZ;arms.add(arm);
- const hand=new THREE.Mesh(new THREE.SphereGeometry(.13,8,7),skinMat);
- hand.position.set(x+Math.sin(rotZ)*.27,y-.22,z-.015);arms.add(hand);
+function taperedLimb(a,b,rA,rB,material){
+ const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
+ const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rB,rA,dir.length(),8,1),material);
+ mesh.position.copy(start).add(end).multiplyScalar(.5);
+ mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());arms.add(mesh);
 }
-addArm(-.48,-.48,-.82,.48);
-addArm(.43,-.48,-.76,-.55);
+function makeForearm(side){
+ const elbow=[side*.57,-.62,-.72],wrist=[side*.43,-.34,-1.02];
+ taperedLimb(elbow,wrist,.17,.125,sleeveMat);
+ const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.132,.17,.12,8),leatherMat);
+ cuff.position.set(side*.44,-.37,-.99);cuff.rotation.z=side*.28;arms.add(cuff);
+ const hand=new THREE.Mesh(new THREE.BoxGeometry(.19,.22,.19),skinMat);
+ hand.position.set(side*.42,-.25,-1.07);hand.rotation.z=side*.12;arms.add(hand);
+ for(let i=0;i<4;i++){const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.035,.105,3,5),skinMat);finger.position.set(side*.42+(i-1.5)*.045,-.36,-1.13);finger.rotation.x=-.25;arms.add(finger);}
+ const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.04,.11,3,5),skinMat);thumb.position.set(side*.29,-.27,-1.08);thumb.rotation.z=side*.9;arms.add(thumb);
+}
+makeForearm(-1);makeForearm(1);
 
 // Sword: leather grip, crossguard and a tapered steel blade.
 const sword = new THREE.Group();
-sword.position.set(.49,-.38,-.82);
-sword.rotation.z=-.22;
+sword.position.set(.48,-.31,-.92);
+sword.rotation.z=-.30;
 arms.add(sword);
-const blade=new THREE.Mesh(new THREE.BoxGeometry(.105,.92,.035),steelMat);
-blade.position.set(0,.66,0);sword.add(blade);
-const tip=new THREE.Mesh(new THREE.ConeGeometry(.075,.22,4),steelMat);
-tip.position.set(0,1.22,0);tip.rotation.z=Math.PI;sword.add(tip);
-const fuller=new THREE.Mesh(new THREE.BoxGeometry(.018,.72,.039),darkSteelMat);
-fuller.position.set(0,.66,-.021);sword.add(fuller);
-const guard=new THREE.Mesh(new THREE.BoxGeometry(.48,.075,.09),darkSteelMat);
-guard.position.y=.12;sword.add(guard);
-const grip=new THREE.Mesh(new THREE.CylinderGeometry(.055,.065,.34,8),leatherMat);
-grip.position.y=-.09;sword.add(grip);
+const blade=new THREE.Mesh(new THREE.BoxGeometry(.085,.78,.032),steelMat);
+blade.position.set(0,.55,0);sword.add(blade);
+const tip=new THREE.Mesh(new THREE.ConeGeometry(.06,.16,4),steelMat);
+tip.position.set(0,1.02,0);tip.rotation.z=Math.PI;sword.add(tip);
+const fuller=new THREE.Mesh(new THREE.BoxGeometry(.012,.60,.036),darkSteelMat);
+fuller.position.set(0,.55,-.019);sword.add(fuller);
+const guard=new THREE.Mesh(new THREE.BoxGeometry(.34,.06,.075),darkSteelMat);
+guard.position.y=.10;sword.add(guard);
+const grip=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.28,8),leatherMat);
+grip.position.y=-.07;sword.add(grip);
 const pommel=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),darkSteelMat);
-pommel.position.y=-.29;sword.add(pommel);
+pommel.position.y=-.23;sword.add(pommel);
 arms.visible=false;
-let attackCooldown=0,attackTime=0;
+let attackCooldown=0,attackTime=0,attackDirection=1,attackVariant=0;
 
 const startBtn=document.querySelector('#start');
+let audioContext=null;
+function sound(freq,duration,type='sine',volume=.045,slide=0){
+ if(!audioContext)return;const t=audioContext.currentTime,osc=audioContext.createOscillator(),gain=audioContext.createGain();
+ osc.type=type;osc.frequency.setValueAtTime(freq,t);if(slide)osc.frequency.exponentialRampToValueAtTime(Math.max(35,freq+slide),t+duration);
+ gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.001,t+duration);osc.connect(gain);gain.connect(audioContext.destination);osc.start(t);osc.stop(t+duration);
+}
 function lock(){renderer.domElement.requestPointerLock?.();}
-startBtn.addEventListener('click',()=>{started=true;intro.style.display='none';lock();});
+startBtn.addEventListener('click',()=>{started=true;audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();intro.style.display='none';lock();});
 document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===renderer.domElement;cross.style.display=locked?'block':'none';if(started&&!locked){intro.style.display='flex';startBtn.textContent='ПРОДОЛЖИТЬ';}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0022;pitch-=e.movementY*.0018;pitch=Math.max(-1.35,Math.min(1.35,pitch));});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 function attack(){
  if(!started||document.pointerLockElement!==renderer.domElement||attackCooldown>0)return;
- attackCooldown=.48;attackTime=.22;
+ attackCooldown=.48;attackTime=.30;attackDirection=attackVariant++%2===0?1:-1;sound(190,.16,'sawtooth',.025,-115);
  const forward=new THREE.Vector3();camera.getWorldDirection(forward);
  let target=null,best=3.1;
  for(const enemy of goblins){
@@ -126,6 +141,7 @@ function attack(){
   if(forward.dot(to)>.78){target=enemy;best=distance;}
  }
  if(target){
+  sound(115,.11,'square',.055,-45);
   target.hp-=1;
   target.mesh.scale.setScalar(.88);
   const away=new THREE.Vector3(target.mesh.position.x-camera.position.x,0,target.mesh.position.z-camera.position.z).normalize();
@@ -144,17 +160,20 @@ function animate(now){
  if(started&&document.pointerLockElement===renderer.domElement){
   arms.visible=true;
   attackCooldown=Math.max(0,attackCooldown-dt);
-  if(attackTime>0){attackTime=Math.max(0,attackTime-dt);const t=attackTime/.22;sword.rotation.x=-Math.sin((1-t)*Math.PI)*1.25;sword.rotation.z=-.22-Math.sin((1-t)*Math.PI)*.38;}
-  else{sword.rotation.x=THREE.MathUtils.lerp(sword.rotation.x,0,Math.min(1,dt*14));sword.rotation.z=THREE.MathUtils.lerp(sword.rotation.z,-.22,Math.min(1,dt*14));}
+  if(attackTime>0){attackTime=Math.max(0,attackTime-dt);const t=1-attackTime/.30,arc=Math.sin(t*Math.PI);sword.rotation.x=-arc*.95;sword.rotation.z=-.30+attackDirection*arc*.72;sword.rotation.y=attackDirection*arc*.42;}
+  else{sword.rotation.x=THREE.MathUtils.lerp(sword.rotation.x,0,Math.min(1,dt*13));sword.rotation.z=THREE.MathUtils.lerp(sword.rotation.z,-.30,Math.min(1,dt*13));sword.rotation.y=THREE.MathUtils.lerp(sword.rotation.y,0,Math.min(1,dt*13));}
   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
   const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
   const move=new THREE.Vector3();
   if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
   if(move.lengthSq())move.normalize();
   camera.position.addScaledVector(move,5.2*dt);
+  if(keys.Space&&jumpHeight<=0.001){jumpVelocity=6.4;sound(155,.12,'triangle',.035,95);}
+  const wasAirborne=jumpHeight>0;
+  if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=18*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0){jumpVelocity=0;if(wasAirborne)sound(85,.10,'triangle',.045,-35);}}
   camera.position.x=THREE.MathUtils.clamp(camera.position.x,-size/2+3,size/2-3);
   camera.position.z=THREE.MathUtils.clamp(camera.position.z,-size/2+3,size/2-3);
-  camera.position.y=heightAt(camera.position.x,camera.position.z)+1.7;
+  camera.position.y=heightAt(camera.position.x,camera.position.z)+1.7+jumpHeight;
   camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
   damageCooldown-=dt;
   for(const enemy of goblins){
