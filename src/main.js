@@ -115,7 +115,17 @@ grip.position.y=-.07;sword.add(grip);
 const pommel=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),darkSteelMat);
 pommel.position.y=-.23;sword.add(pommel);
 arms.visible=false;
-let attackCooldown=0,attackTime=0,attackDirection=1,attackVariant=0;\nconst bloodParticles=[];\nfunction spawnBlood(enemy){\n const origin=new THREE.Vector3(enemy.mesh.position.x,enemy.mesh.position.y+1.05,enemy.mesh.position.z);\n for(let i=0;i<9;i++){\n  const particle=new THREE.Mesh(new THREE.DodecahedronGeometry(.045+Math.random()*.035,0),new THREE.MeshBasicMaterial({color:i%3===0?0x8d1010:0xc51f24}));\n  particle.position.copy(origin);scene.add(particle);\n  const velocity=new THREE.Vector3((Math.random()-.5)*3,1.1+Math.random()*2.5,(Math.random()-.5)*3);\n  bloodParticles.push({mesh:particle,velocity,life:.42+Math.random()*.28});\n }\n}
+let attackCooldown=0,attackTime=0,attackDirection=1,attackVariant=0;
+const bloodParticles=[];
+function spawnBlood(enemy){
+ const origin=new THREE.Vector3(enemy.mesh.position.x,enemy.mesh.position.y+1.05,enemy.mesh.position.z);
+ for(let i=0;i<9;i++){
+  const particle=new THREE.Mesh(new THREE.DodecahedronGeometry(.045+Math.random()*.035,0),new THREE.MeshBasicMaterial({color:i%3===0?0x8d1010:0xc51f24}));
+  particle.position.copy(origin);scene.add(particle);
+  const velocity=new THREE.Vector3((Math.random()-.5)*3,1.1+Math.random()*2.5,(Math.random()-.5)*3);
+  bloodParticles.push({mesh:particle,velocity,life:.42+Math.random()*.28});
+ }
+}
 
 const startBtn=document.querySelector('#start');
 let audioContext=null;
@@ -145,6 +155,7 @@ function attack(){
  if(target){
   sound(115,.11,'square',.055,-45);
   target.hp-=1;
+  spawnBlood(target);
   target.mesh.scale.setScalar(.88);
   const away=new THREE.Vector3(target.mesh.position.x-camera.position.x,0,target.mesh.position.z-camera.position.z).normalize();
   target.mesh.position.addScaledVector(away,.42);
