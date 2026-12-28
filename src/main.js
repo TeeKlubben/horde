@@ -163,7 +163,6 @@ function spawnWave(){
  spawnWave.messageTimer=setTimeout(()=>{messageEl.style.opacity='0';},2200);
  sound(220,.22,'triangle',.035,110);
 }
-spawnWave();
 
 const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;
 let yaw=0,pitch=0;const velocity=new THREE.Vector3();let jumpHeight=0,jumpVelocity=0;
@@ -230,6 +229,7 @@ function spawnBlood(enemy){
 
 const startBtn=document.querySelector('#start');
 let audioContext=null;
+spawnWave();
 function sound(freq,duration,type='sine',volume=.045,slide=0){
  if(!audioContext)return;const t=audioContext.currentTime,osc=audioContext.createOscillator(),gain=audioContext.createGain();
  osc.type=type;osc.frequency.setValueAtTime(freq,t);if(slide)osc.frequency.exponentialRampToValueAtTime(Math.max(35,freq+slide),t+duration);
