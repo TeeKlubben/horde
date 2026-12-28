@@ -7,11 +7,11 @@ scene.fog = new THREE.Fog(0x9bb4a0, 24, 95);
 
 const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 180);
 camera.position.set(0, 1.7, 8);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 0.72));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.BasicShadowMap;
 document.querySelector('#app').prepend(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xdcebdc, 0x536044, 1.8));
@@ -19,7 +19,7 @@ const sun = new THREE.DirectionalLight(0xffedc9, 2.2);
 sun.position.set(-18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
 
 function heightAt(x,z){return Math.sin(x*.16)*.48+Math.cos(z*.19)*.38+Math.sin((x+z)*.11)*.25;}
-const size=150, segments=100, verts=[], indices=[];
+const size=150, segments=58, verts=[], indices=[];
 for(let iz=0;iz<=segments;iz++) for(let ix=0;ix<=segments;ix++){
  const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
  verts.push(x,heightAt(x,z),z);
@@ -29,16 +29,16 @@ for(let iz=0;iz<segments;iz++) for(let ix=0;ix<segments;ix++){
  indices.push(a,c,b,b,c,d);
 }
 const groundGeo=new THREE.BufferGeometry();groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();
-const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0x567b43,roughness:1}));ground.receiveShadow=true;scene.add(ground);
+const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0x567b43,roughness:1,flatShading:true}));ground.receiveShadow=true;scene.add(ground);
 
 // scattered grass tufts and stones give the field scale without heavy assets
 const tuftGeo=new THREE.ConeGeometry(.07,.42,3);
-const tuftMat=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1});
+const tuftMat=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1,flatShading:true});
 for(let i=0;i<850;i++){
  const x=(Math.random()-.5)*size*.9,z=(Math.random()-.5)*size*.9;
  const tuft=new THREE.Mesh(tuftGeo,tuftMat);tuft.position.set(x,heightAt(x,z)+.16,z);tuft.rotation.z=(Math.random()-.5)*.35;tuft.rotation.y=Math.random()*Math.PI;scene.add(tuft);
 }
-const stoneMat=new THREE.MeshStandardMaterial({color:0x77796a,roughness:1});
+const stoneMat=new THREE.MeshStandardMaterial({color:0x77796a,roughness:1,flatShading:true});
 for(let i=0;i<38;i++){
  const x=(Math.random()-.5)*size*.8,z=(Math.random()-.5)*size*.8;
  const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.25+Math.random()*.55,0),stoneMat);
@@ -49,8 +49,8 @@ for(let i=0;i<38;i++){
 const goblins=[];
 function makeGoblin(x,z){
  const g=new THREE.Group();
- const skin=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1});
- const dark=new THREE.MeshStandardMaterial({color:0x35452c,roughness:1});
+ const skin=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1,flatShading:true});
+ const dark=new THREE.MeshStandardMaterial({color:0x35452c,roughness:1,flatShading:true});
  const eye=new THREE.MeshStandardMaterial({color:0xe9d9a0,emissive:0x332200});
  const body=new THREE.Mesh(new THREE.ConeGeometry(.48,.95,6),dark);body.position.y=.75;body.rotation.x=Math.PI;g.add(body);
  const head=new THREE.Mesh(new THREE.DodecahedronGeometry(.39,0),skin);head.position.set(0,1.42,0);head.scale.set(1,.85,.85);g.add(head);
@@ -72,9 +72,9 @@ const intro=document.querySelector('#intro'),cross=document.querySelector('#cros
 const arms = new THREE.Group();
 scene.add(camera);
 camera.add(arms);
-const skinMat = new THREE.MeshStandardMaterial({color:0xb98258,roughness:.9});
-const sleeveMat = new THREE.MeshStandardMaterial({color:0x66513b,roughness:1});
-const leatherMat = new THREE.MeshStandardMaterial({color:0x493326,roughness:1});
+const skinMat = new THREE.MeshStandardMaterial({color:0xb98258,roughness:.9,flatShading:true});
+const sleeveMat = new THREE.MeshStandardMaterial({color:0x66513b,roughness:1,flatShading:true});
+const leatherMat = new THREE.MeshStandardMaterial({color:0x493326,roughness:1,flatShading:true});
 const steelMat = new THREE.MeshStandardMaterial({color:0xb9c2c3,metalness:.72,roughness:.3});
 const darkSteelMat = new THREE.MeshStandardMaterial({color:0x59666a,metalness:.65,roughness:.4});
 function taperedLimb(a,b,rA,rB,material){
@@ -103,7 +103,7 @@ arms.add(sword);
 const blade=new THREE.Mesh(new THREE.BoxGeometry(.085,.78,.032),steelMat);
 blade.position.set(0,.55,0);sword.add(blade);
 const tip=new THREE.Mesh(new THREE.ConeGeometry(.06,.16,4),steelMat);
-tip.position.set(0,1.02,0);tip.rotation.z=Math.PI;sword.add(tip);
+tip.position.set(0,1.02,0);sword.add(tip);
 const fuller=new THREE.Mesh(new THREE.BoxGeometry(.012,.60,.036),darkSteelMat);
 fuller.position.set(0,.55,-.019);sword.add(fuller);
 const guard=new THREE.Mesh(new THREE.BoxGeometry(.34,.06,.075),darkSteelMat);
