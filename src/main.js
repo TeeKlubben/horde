@@ -47,9 +47,9 @@ for(let i=0;i<38;i++){
 
 // Fully articulated low-poly goblins with walking and attack animations.
 const goblins=[];
-function makeGoblin(x,z){
+function makeGoblin(x,z,isBrute=false){
  const g=new THREE.Group();
- const skin=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1,flatShading:true});
+ const skin=new THREE.MeshStandardMaterial({color:isBrute?0x657d3d:0x78934c,roughness:1,flatShading:true});
  const bellyMat=new THREE.MeshStandardMaterial({color:0x899e59,roughness:1,flatShading:true});
  const dark=new THREE.MeshStandardMaterial({color:0x35452c,roughness:1,flatShading:true});
  const leather=new THREE.MeshStandardMaterial({color:0x59402b,roughness:1,flatShading:true});
@@ -136,9 +136,10 @@ function makeGoblin(x,z){
   legs.push({hip,knee,side});
  }
  g.position.set(x,heightAt(x,z),z);
+ if(isBrute)g.scale.setScalar(1.42);
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  scene.add(g);
- goblins.push({mesh:g,head,arms,legs,speed:1.65+Math.random()*.35,phase:Math.random()*6,hp:3,attackCooldown:.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5});
+ goblins.push({mesh:g,head,arms,legs,isBrute,radius:isBrute?.68:.48,xp:isBrute?75:25,damage:isBrute?18:7,attackRange:isBrute?2.05:1.55,attackDuration:isBrute?.78:.58,speed:isBrute?1.22:1.65+Math.random()*.35,phase:Math.random()*6,hp:isBrute?9:3,attackCooldown:isBrute?1.1+Math.random():.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5});
 }
 let wave=1,xp=0,nextWaveTimer=-1;
 const waveEl=document.querySelector('#wave'),xpEl=document.querySelector('#xp'),messageEl=document.querySelector('#message');
@@ -149,12 +150,15 @@ function updateProgressHud(){
 }
 function spawnWave(){
  const count=7+(wave-1)*3;
+ const bruteCount=Math.max(1,Math.floor(count/7));
+ const bruteStart=Math.floor(Math.random()*count);
  for(let i=0;i<count;i++){
   const a=(i/count)*Math.PI*2+(Math.random()-.5)*.35;
   const r=15+Math.random()*9;
   const x=THREE.MathUtils.clamp(camera.position.x+Math.cos(a)*r,-size/2+4,size/2-4);
   const z=THREE.MathUtils.clamp(camera.position.z+Math.sin(a)*r,-size/2+4,size/2-4);
-  makeGoblin(x,z);
+  const isBrute=((i-bruteStart+count)%count)<bruteCount;
+  makeGoblin(x,z,isBrute);
  }
  updateProgressHud();
  messageEl.textContent='ВОЛНА '+wave+' · '+count+' ГОБЛИНОВ';
@@ -269,7 +273,7 @@ function attack(){
   if(target.hp<=0){
    scene.remove(target.mesh);
    goblins.splice(goblins.indexOf(target),1);
-   xp+=25;
+   xp+=target.xp;
    updateProgressHud();
    sound(520,.10,'triangle',.025,180);
   }
@@ -307,8 +311,8 @@ function animate(now){
    const walk=Math.sin(now*.011+enemy.phase);
    enemy.mesh.position.y+=Math.sin(now*.006+enemy.phase)*.0008;
    enemy.attackCooldown-=dt;
-   if(dist<1.55&&enemy.attackCooldown<=0&&enemy.attackTime<=0){
-    enemy.attackTime=.58;enemy.attackHit=false;enemy.attackSide=Math.random()<.5?-1:1;enemy.attackCooldown=1.15+Math.random()*.35;
+   if(dist<enemy.attackRange&&enemy.attackCooldown<=0&&enemy.attackTime<=0){
+    enemy.attackTime=enemy.attackDuration;enemy.attackHit=false;enemy.attackSide=Math.random()<.5?-1:1;enemy.attackCooldown=1.15+Math.random()*.35;
     if(dist<9){goblinGrowl(true);sound(125,.16,'sawtooth',.018,-55);}
    }
    enemy.stepTimer-=dt;
@@ -323,7 +327,7 @@ function animate(now){
    }
    if(enemy.attackTime>0){
     enemy.attackTime=Math.max(0,enemy.attackTime-dt);
-    const t=1-enemy.attackTime/.58;
+    const t=1-enemy.attackTime/enemy.attackDuration;
     const wind=Math.sin(Math.min(1,t/.42)*Math.PI*.5);
     const strike=Math.sin(Math.max(0,Math.min(1,(t-.42)/.38))*Math.PI*.5);
     const arm=enemy.arms.find(a=>a.side===enemy.attackSide);
@@ -332,10 +336,10 @@ function animate(now){
     arm.elbow.rotation.x=-.35*wind-.65*strike;
     enemy.head.rotation.x=.12+strike*.18;
     enemy.mesh.rotation.x=-.10*strike;
-    if(t>.72&&!enemy.attackHit&&dist<1.8){
+    if(t>.72&&!enemy.attackHit&&dist<enemy.attackRange+.25){
      enemy.attackHit=true;
      if(damageCooldown<=0){
-      health=Math.max(0,health-7);damageCooldown=.65;
+      health=Math.max(0,health-enemy.damage);damageCooldown=.65;
       sound(88,.2,'square',.025,-48);sound(165,.12,'sawtooth',.012,-90);
       document.querySelector('#hurt').style.opacity='.22';
       setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);
@@ -375,12 +379,11 @@ function animate(now){
    }
   }else nextWaveTimer=-1;
   // Separate goblins horizontally so their bodies cannot overlap or pass through.
-  const goblinRadius=.48;
   for(let i=0;i<goblins.length;i++){
    for(let j=i+1;j<goblins.length;j++){
     const a=goblins[i].mesh.position,b=goblins[j].mesh.position;
     let dx=b.x-a.x,dz=b.z-a.z,dist=Math.hypot(dx,dz);
-    const minDist=goblinRadius*2;
+    const minDist=goblins[i].radius+goblins[j].radius;
     if(dist<minDist){
      if(dist<.0001){const angle=Math.random()*Math.PI*2;dx=Math.cos(angle);dz=Math.sin(angle);dist=1;}
      const push=(minDist-dist)*.5, nx=dx/dist,nz=dz/dist;
