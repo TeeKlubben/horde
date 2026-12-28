@@ -59,7 +59,7 @@ function makeGoblin(x,z){
   const e=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),eye);e.position.set(side*.14,1.48,.33);g.add(e);
   const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.48,3,5),skin);arm.position.set(side*.43,.78,.05);arm.rotation.z=side*.45;g.add(arm);
  }
- g.position.set(x,heightAt(x,z),z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);goblins.push({mesh:g,speed:1.05+Math.random()*.35,phase:Math.random()*6});
+ g.position.set(x,heightAt(x,z),z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);goblins.push({mesh:g,speed:1.05+Math.random()*.35,phase:Math.random()*6,hp:3});
 }
 for(let i=0;i<7;i++){const a=Math.random()*Math.PI*2,r=13+Math.random()*13;makeGoblin(Math.cos(a)*r,Math.sin(a)*r);}
 document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
@@ -67,6 +67,44 @@ document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins
 const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;
 let yaw=0,pitch=0;const velocity=new THREE.Vector3();
 const intro=document.querySelector('#intro'),cross=document.querySelector('#crosshair');
+
+// First-person arms and sword, attached to the camera so they follow the view.
+const arms = new THREE.Group();
+camera.add(arms);
+const skinMat = new THREE.MeshStandardMaterial({color:0xb98258,roughness:.9});
+const sleeveMat = new THREE.MeshStandardMaterial({color:0x66513b,roughness:1});
+const leatherMat = new THREE.MeshStandardMaterial({color:0x493326,roughness:1});
+const steelMat = new THREE.MeshStandardMaterial({color:0xb9c2c3,metalness:.72,roughness:.3});
+const darkSteelMat = new THREE.MeshStandardMaterial({color:0x59666a,metalness:.65,roughness:.4});
+function addArm(x,y,z,rotZ){
+ const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,7),sleeveMat);
+ arm.position.set(x,y,z);arm.rotation.z=rotZ;arms.add(arm);
+ const hand=new THREE.Mesh(new THREE.SphereGeometry(.13,8,7),skinMat);
+ hand.position.set(x+Math.sin(rotZ)*.27,y-.22,z-.015);arms.add(hand);
+}
+addArm(-.48,-.48,-.82,.48);
+addArm(.43,-.48,-.76,-.55);
+
+// Sword: leather grip, crossguard and a tapered steel blade.
+const sword = new THREE.Group();
+sword.position.set(.49,-.38,-.82);
+sword.rotation.z=-.22;
+arms.add(sword);
+const blade=new THREE.Mesh(new THREE.BoxGeometry(.105,.92,.035),steelMat);
+blade.position.set(0,.66,0);sword.add(blade);
+const tip=new THREE.Mesh(new THREE.ConeGeometry(.075,.22,4),steelMat);
+tip.position.set(0,1.22,0);tip.rotation.z=Math.PI;sword.add(tip);
+const fuller=new THREE.Mesh(new THREE.BoxGeometry(.018,.72,.039),darkSteelMat);
+fuller.position.set(0,.66,-.021);sword.add(fuller);
+const guard=new THREE.Mesh(new THREE.BoxGeometry(.48,.075,.09),darkSteelMat);
+guard.position.y=.12;sword.add(guard);
+const grip=new THREE.Mesh(new THREE.CylinderGeometry(.055,.065,.34,8),leatherMat);
+grip.position.y=-.09;sword.add(grip);
+const pommel=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),darkSteelMat);
+pommel.position.y=-.29;sword.add(pommel);
+arms.visible=false;
+let attackCooldown=0,attackTime=0;
+
 const startBtn=document.querySelector('#start');
 function lock(){renderer.domElement.requestPointerLock?.();}
 startBtn.addEventListener('click',()=>{started=true;intro.style.display='none';lock();});
@@ -74,9 +112,39 @@ document.addEventListener('pointerlockchange',()=>{const locked=document.pointer
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0022;pitch-=e.movementY*.0018;pitch=Math.max(-1.35,Math.min(1.35,pitch));});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();});
 document.addEventListener('keyup',e=>keys[e.code]=false);
+function attack(){
+ if(!started||document.pointerLockElement!==renderer.domElement||attackCooldown>0)return;
+ attackCooldown=.48;attackTime=.22;
+ const forward=new THREE.Vector3();camera.getWorldDirection(forward);
+ let target=null,best=3.1;
+ for(const enemy of goblins){
+  const aim=new THREE.Vector3(enemy.mesh.position.x,camera.position.y-.45,enemy.mesh.position.z);
+  const to=aim.sub(camera.position);const distance=to.length();
+  if(distance>best)continue;
+  to.normalize();
+  if(forward.dot(to)>.78){target=enemy;best=distance;}
+ }
+ if(target){
+  target.hp-=1;
+  target.mesh.scale.setScalar(.88);
+  const away=new THREE.Vector3(target.mesh.position.x-camera.position.x,0,target.mesh.position.z-camera.position.z).normalize();
+  target.mesh.position.addScaledVector(away,.42);
+  if(target.hp<=0){
+   scene.remove(target.mesh);
+   goblins.splice(goblins.indexOf(target),1);
+   document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
+  }
+ }
+}
+document.addEventListener('mousedown',e=>{if(e.button===0)attack();});
+
 function animate(now){
  requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
  if(started&&document.pointerLockElement===renderer.domElement){
+  arms.visible=true;
+  attackCooldown=Math.max(0,attackCooldown-dt);
+  if(attackTime>0){attackTime=Math.max(0,attackTime-dt);const t=attackTime/.22;sword.rotation.x=-Math.sin((1-t)*Math.PI)*1.25;sword.rotation.z=-.22-Math.sin((1-t)*Math.PI)*.38;}
+  else{sword.rotation.x=THREE.MathUtils.lerp(sword.rotation.x,0,Math.min(1,dt*14));sword.rotation.z=THREE.MathUtils.lerp(sword.rotation.z,-.22,Math.min(1,dt*14));}
   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
   const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
   const move=new THREE.Vector3();
