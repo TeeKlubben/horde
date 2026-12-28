@@ -70,6 +70,7 @@ const intro=document.querySelector('#intro'),cross=document.querySelector('#cros
 
 // First-person arms and sword, attached to the camera so they follow the view.
 const arms = new THREE.Group();
+scene.add(camera);
 camera.add(arms);
 const skinMat = new THREE.MeshStandardMaterial({color:0xb98258,roughness:.9});
 const sleeveMat = new THREE.MeshStandardMaterial({color:0x66513b,roughness:1});
