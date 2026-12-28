@@ -62,16 +62,56 @@ function makeGoblin(x,z){
  mesh(new THREE.SphereGeometry(.32,8,6),bellyMat,g,[0,.88,.285],[1,.9,.72]);
  mesh(new THREE.BoxGeometry(.7,.12,.58),leather,g,[0,.53,0]);
  mesh(new THREE.DodecahedronGeometry(.12,0),dark,g,[0,.49,0],[1.5,.75,1.2]);
- // Head, jaw, nose, ears and eyes.
+ // Expressive goblin face based on the hand-drawn concept: broad skull,
+ // long swept ears, heavy angry brows, narrow eyes and a hooked nose.
  const head=new THREE.Group();head.position.set(0,1.48,.02);g.add(head);
- mesh(new THREE.DodecahedronGeometry(.34,0),skin,head,[0,0,0],[1,.9,.88]);
- mesh(new THREE.BoxGeometry(.34,.17,.3),dark,head,[0,-.19,.13]);
- mesh(new THREE.ConeGeometry(.09,.2,5),skin,head,[0,-.01,.31],[1,1,1]).rotation.x=Math.PI/2;
+ const faceShadow=new THREE.MeshStandardMaterial({color:0x435334,roughness:1,flatShading:true});
+ const noseMat=new THREE.MeshStandardMaterial({color:0x91a85d,roughness:1,flatShading:true});
+ const browMat=new THREE.MeshStandardMaterial({color:0x35402a,roughness:1,flatShading:true});
+ const mouthMat=new THREE.MeshStandardMaterial({color:0x30251d,roughness:1});
+ const eyeWhite=new THREE.MeshStandardMaterial({color:0xd9c99a,roughness:1});
+ // Wide, slightly flattened cranium and strong square jaw.
+ mesh(new THREE.DodecahedronGeometry(.39,1),skin,head,[0,.015,0],[1.12,1.02,.88]);
+ mesh(new THREE.BoxGeometry(.49,.25,.35),skin,head,[0,-.22,.105]);
+ mesh(new THREE.DodecahedronGeometry(.22,0),noseMat,head,[0,-.17,.26],[1.2,.55,.72]);
+ // Swept pointed ears, with darker inner planes.
  for(const side of [-1,1]){
-  const ear=mesh(new THREE.ConeGeometry(.13,.48,4),skin,head,[side*.36,.08,-.02]);
-  ear.rotation.z=-side*1.05;ear.rotation.x=-.18;
-  mesh(new THREE.SphereGeometry(.052,7,5),eye,head,[side*.13,.045,.29]);
-  mesh(new THREE.SphereGeometry(.022,6,4),black,head,[side*.13,.045,.333]);
+  const ear=mesh(new THREE.ConeGeometry(.16,.78,5),skin,head,[side*.57,.035,-.015],[1,.72,.55]);
+  ear.rotation.z=-side*1.43;ear.rotation.x=-.12;
+  const inner=mesh(new THREE.ConeGeometry(.075,.48,4),faceShadow,head,[side*.58,.035,.055],[1,.65,.35]);
+  inner.rotation.z=-side*1.43;inner.rotation.x=-.12;
+ }
+ // Deep-set, narrow eyes; pupils look straight ahead.
+ for(const side of [-1,1]){
+  mesh(new THREE.SphereGeometry(.105,8,6),faceShadow,head,[side*.17,.055,.292],[1.35,.78,.42]);
+  mesh(new THREE.SphereGeometry(.071,8,6),eyeWhite,head,[side*.17,.045,.326],[1.3,.72,.4]);
+  mesh(new THREE.SphereGeometry(.038,7,5),eye,head,[side*.16,.04,.354],[.8,1,.5]);
+  mesh(new THREE.SphereGeometry(.021,6,5),black,head,[side*.16,.04,.37],[.8,1,.5]);
+  // Thick, sharply slanted eyebrows give the characteristic scowl.
+  const brow=mesh(new THREE.CapsuleGeometry(.045,.19,3,5),browMat,head,[side*.17,.19,.33]);
+  brow.rotation.z=side*.42;
+  brow.rotation.y=side*.12;
+ }
+ // Long hooked nose, projecting from the middle of the face.
+ const bridge=mesh(new THREE.ConeGeometry(.105,.43,6),noseMat,head,[0,-.025,.37]);
+ bridge.rotation.x=Math.PI/2;
+ const noseTip=mesh(new THREE.DodecahedronGeometry(.105,0),noseMat,head,[0,-.205,.55],[.92,.72,1.05]);
+ const nostrilMat=new THREE.MeshStandardMaterial({color:0x39452d,roughness:1});
+ for(const side of [-1,1]){
+  const nostril=mesh(new THREE.SphereGeometry(.026,6,4),nostrilMat,head,[side*.065,-.215,.622],[1,.55,.45]);
+  nostril.rotation.z=side*.25;
+ }
+ // Thin crooked smirk and cheek folds.
+ const smileCurve=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-.19,-.285,.355),
+  new THREE.Vector3(-.07,-.32,.39),
+  new THREE.Vector3(.07,-.305,.39),
+  new THREE.Vector3(.2,-.265,.34)
+ ]);
+ const smile=new THREE.Mesh(new THREE.TubeGeometry(smileCurve,12,.018,4,false),mouthMat);head.add(smile);
+ for(const side of [-1,1]){
+  const crease=mesh(new THREE.CapsuleGeometry(.012,.13,2,4),faceShadow,head,[side*.245,-.16,.29]);
+  crease.rotation.z=-side*.72;
  }
  // Arms pivot at shoulders; forearms and fists follow the upper arms.
  const arms=[];
