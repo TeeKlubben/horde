@@ -140,8 +140,30 @@ function makeGoblin(x,z){
  scene.add(g);
  goblins.push({mesh:g,head,arms,legs,speed:1.65+Math.random()*.35,phase:Math.random()*6,hp:3,attackCooldown:.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5});
 }
-for(let i=0;i<7;i++){const a=Math.random()*Math.PI*2,r=13+Math.random()*13;makeGoblin(Math.cos(a)*r,Math.sin(a)*r);}
-document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
+let wave=1,xp=0,nextWaveTimer=-1;
+const waveEl=document.querySelector('#wave'),xpEl=document.querySelector('#xp'),messageEl=document.querySelector('#message');
+function updateProgressHud(){
+ document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
+ waveEl.textContent='ВОЛНА: '+wave;
+ xpEl.textContent='ОПЫТ: '+xp+' XP';
+}
+function spawnWave(){
+ const count=7+(wave-1)*3;
+ for(let i=0;i<count;i++){
+  const a=(i/count)*Math.PI*2+(Math.random()-.5)*.35;
+  const r=15+Math.random()*9;
+  const x=THREE.MathUtils.clamp(camera.position.x+Math.cos(a)*r,-size/2+4,size/2-4);
+  const z=THREE.MathUtils.clamp(camera.position.z+Math.sin(a)*r,-size/2+4,size/2-4);
+  makeGoblin(x,z);
+ }
+ updateProgressHud();
+ messageEl.textContent='ВОЛНА '+wave+' · '+count+' ГОБЛИНОВ';
+ messageEl.style.opacity='1';
+ clearTimeout(spawnWave.messageTimer);
+ spawnWave.messageTimer=setTimeout(()=>{messageEl.style.opacity='0';},2200);
+ sound(220,.22,'triangle',.035,110);
+}
+spawnWave();
 
 const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;
 let yaw=0,pitch=0;const velocity=new THREE.Vector3();let jumpHeight=0,jumpVelocity=0;
@@ -240,7 +262,9 @@ function attack(){
   if(target.hp<=0){
    scene.remove(target.mesh);
    goblins.splice(goblins.indexOf(target),1);
-   document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
+   xp+=25;
+   updateProgressHud();
+   sound(520,.10,'triangle',.025,180);
   }
  }
 }
@@ -324,6 +348,20 @@ function animate(now){
     leg.knee.rotation.x=THREE.MathUtils.lerp(leg.knee.rotation.x,Math.max(0,-swing)*.75,Math.min(1,dt*14));
    }
   }
+  if(goblins.length===0){
+   if(nextWaveTimer<0){
+    nextWaveTimer=3;
+    messageEl.textContent='ВОЛНА '+wave+' ЗАВЕРШЕНА';
+    messageEl.style.opacity='1';
+   }else{
+    nextWaveTimer-=dt;
+    if(nextWaveTimer<=0){
+     wave++;
+     nextWaveTimer=-1;
+     spawnWave();
+    }
+   }
+  }else nextWaveTimer=-1;
   // Separate goblins horizontally so their bodies cannot overlap or pass through.
   const goblinRadius=.48;
   for(let i=0;i<goblins.length;i++){
