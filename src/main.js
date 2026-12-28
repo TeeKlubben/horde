@@ -138,7 +138,7 @@ function makeGoblin(x,z){
  g.position.set(x,heightAt(x,z),z);
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  scene.add(g);
- goblins.push({mesh:g,head,arms,legs,speed:1.05+Math.random()*.35,phase:Math.random()*6,hp:3,attackCooldown:.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5});
+ goblins.push({mesh:g,head,arms,legs,speed:1.65+Math.random()*.35,phase:Math.random()*6,hp:3,attackCooldown:.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5});
 }
 for(let i=0;i<7;i++){const a=Math.random()*Math.PI*2,r=13+Math.random()*13;makeGoblin(Math.cos(a)*r,Math.sin(a)*r);}
 document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
@@ -273,7 +273,7 @@ function animate(now){
    const moving=dist>1.3;
    if(moving){p.x+=dx/dist*enemy.speed*dt;p.z+=dz/dist*enemy.speed*dt;}
    p.y=heightAt(p.x,p.z);enemy.mesh.rotation.y=Math.atan2(dx,dz);
-   const walk=Math.sin(now*.009+enemy.phase);
+   const walk=Math.sin(now*.011+enemy.phase);
    enemy.mesh.position.y+=Math.sin(now*.006+enemy.phase)*.0008;
    enemy.attackCooldown-=dt;
    if(dist<1.55&&enemy.attackCooldown<=0&&enemy.attackTime<=0){
@@ -310,14 +310,16 @@ function animate(now){
     enemy.mesh.rotation.x=THREE.MathUtils.lerp(enemy.mesh.rotation.x,0,Math.min(1,dt*10));
     enemy.head.rotation.x=THREE.MathUtils.lerp(enemy.head.rotation.x,0,Math.min(1,dt*10));
     for(const arm of enemy.arms){
-     const swing=moving?walk*.48:0;
+     // Arms swing opposite to the leg on the same side, like a natural walk.
+     const armPhase=now*.011+enemy.phase+(arm.side===-1?Math.PI:0);
+     const swing=moving?Math.sin(armPhase)*.48:0;
      arm.shoulder.rotation.x=THREE.MathUtils.lerp(arm.shoulder.rotation.x,swing,Math.min(1,dt*12));
      arm.shoulder.rotation.z=THREE.MathUtils.lerp(arm.shoulder.rotation.z,-arm.side*.12,Math.min(1,dt*12));
-     arm.elbow.rotation.x=THREE.MathUtils.lerp(arm.elbow.rotation.x,0,Math.min(1,dt*12));
+     arm.elbow.rotation.x=THREE.MathUtils.lerp(arm.elbow.rotation.x,Math.max(0,-swing)*-.28,Math.min(1,dt*12));
     }
    }
    for(const leg of enemy.legs){
-    const swing=moving?Math.sin(now*.009+enemy.phase+(leg.side===1?Math.PI:0))*.62:0;
+    const swing=moving?Math.sin(now*.011+enemy.phase+(leg.side===1?Math.PI:0))*.62:0;
     leg.hip.rotation.x=THREE.MathUtils.lerp(leg.hip.rotation.x,swing,Math.min(1,dt*14));
     leg.knee.rotation.x=THREE.MathUtils.lerp(leg.knee.rotation.x,Math.max(0,-swing)*.75,Math.min(1,dt*14));
    }
