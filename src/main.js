@@ -98,7 +98,7 @@ function makeGoblin(x,z){
  g.position.set(x,heightAt(x,z),z);
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  scene.add(g);
- goblins.push({mesh:g,head,arms,legs,speed:1.05+Math.random()*.35,phase:Math.random()*6,hp:3,attackCooldown:.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1});
+ goblins.push({mesh:g,head,arms,legs,speed:1.05+Math.random()*.35,phase:Math.random()*6,hp:3,attackCooldown:.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5});
 }
 for(let i=0;i<7;i++){const a=Math.random()*Math.PI*2,r=13+Math.random()*13;makeGoblin(Math.cos(a)*r,Math.sin(a)*r);}
 document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
@@ -239,6 +239,12 @@ function animate(now){
    enemy.attackCooldown-=dt;
    if(dist<1.55&&enemy.attackCooldown<=0&&enemy.attackTime<=0){
     enemy.attackTime=.58;enemy.attackHit=false;enemy.attackSide=Math.random()<.5?-1:1;enemy.attackCooldown=1.15+Math.random()*.35;
+    if(dist<9){sound(125,.16,'sawtooth',.018,-55);sound(260,.09,'triangle',.012,-100);}
+   }
+   enemy.stepTimer-=dt;
+   if(moving&&dist<8&&enemy.stepTimer<=0){
+    sound(72+Math.random()*22,.055,'triangle',.008,-25);
+    enemy.stepTimer=.42+Math.random()*.18;
    }
    if(enemy.attackTime>0){
     enemy.attackTime=Math.max(0,enemy.attackTime-dt);
@@ -255,6 +261,7 @@ function animate(now){
      enemy.attackHit=true;
      if(damageCooldown<=0){
       health=Math.max(0,health-7);damageCooldown=.65;
+      sound(88,.2,'square',.025,-48);sound(165,.12,'sawtooth',.012,-90);
       document.querySelector('#hurt').style.opacity='.22';
       setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);
       document.querySelector('#health').textContent='ЗДОРОВЬЕ: '+health;
@@ -274,6 +281,21 @@ function animate(now){
     const swing=moving?Math.sin(now*.009+enemy.phase+(leg.side===1?Math.PI:0))*.62:0;
     leg.hip.rotation.x=THREE.MathUtils.lerp(leg.hip.rotation.x,swing,Math.min(1,dt*14));
     leg.knee.rotation.x=THREE.MathUtils.lerp(leg.knee.rotation.x,Math.max(0,-swing)*.75,Math.min(1,dt*14));
+   }
+  }
+  // Separate goblins horizontally so their bodies cannot overlap or pass through.
+  const goblinRadius=.48;
+  for(let i=0;i<goblins.length;i++){
+   for(let j=i+1;j<goblins.length;j++){
+    const a=goblins[i].mesh.position,b=goblins[j].mesh.position;
+    let dx=b.x-a.x,dz=b.z-a.z,dist=Math.hypot(dx,dz);
+    const minDist=goblinRadius*2;
+    if(dist<minDist){
+     if(dist<.0001){const angle=Math.random()*Math.PI*2;dx=Math.cos(angle);dz=Math.sin(angle);dist=1;}
+     const push=(minDist-dist)*.5, nx=dx/dist,nz=dz/dist;
+     a.x-=nx*push;a.z-=nz*push;b.x+=nx*push;b.z+=nz*push;
+     a.y=heightAt(a.x,a.z);b.y=heightAt(b.x,b.z);
+    }
    }
   }
   if(health===0){started=false;document.exitPointerLock?.();intro.style.display='flex';intro.querySelector('h1').textContent='ТЫ ПАЛ';intro.querySelectorAll('p')[0].textContent='Гоблины оказались сильнее.';startBtn.textContent='ЗАНОВО';startBtn.onclick=()=>location.reload();}
