@@ -138,7 +138,7 @@ function makeGoblin(x,z){
  g.position.set(x,heightAt(x,z),z);
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  scene.add(g);
- goblins.push({mesh:g,head,arms,legs,speed:1.65+Math.random()*.35,phase:Math.random()*6,hp:3,attackCooldown:.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5});
+ goblins.push({mesh:g,head,arms,legs,speed:1.65+Math.random()*.35,phase:Math.random()*6,hp:3,attackCooldown:.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5});
 }
 let wave=1,xp=0,nextWaveTimer=-1;
 const waveEl=document.querySelector('#wave'),xpEl=document.querySelector('#xp'),messageEl=document.querySelector('#message');
@@ -235,6 +235,13 @@ function sound(freq,duration,type='sine',volume=.045,slide=0){
  osc.type=type;osc.frequency.setValueAtTime(freq,t);if(slide)osc.frequency.exponentialRampToValueAtTime(Math.max(35,freq+slide),t+duration);
  gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.001,t+duration);osc.connect(gain);gain.connect(audioContext.destination);osc.start(t);osc.stop(t+duration);
 }
+function goblinGrowl(angry=false){
+ const pitch=angry?105:78;
+ const length=angry?.34:.48;
+ sound(pitch+Math.random()*24,length,'sawtooth',angry?.024:.014,-(angry?68:48));
+ sound(pitch*1.65+Math.random()*18,length*.62,'triangle',angry?.012:.007,-(angry?92:58));
+ sound(48+Math.random()*12,length*.78,'square',.006,18);
+}
 function lock(){renderer.domElement.requestPointerLock?.();}
 startBtn.addEventListener('click',()=>{started=true;audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();intro.style.display='none';lock();});
 document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===renderer.domElement;cross.style.display=locked?'block':'none';if(started&&!locked){intro.style.display='flex';startBtn.textContent='ПРОДОЛЖИТЬ';}});
@@ -302,12 +309,17 @@ function animate(now){
    enemy.attackCooldown-=dt;
    if(dist<1.55&&enemy.attackCooldown<=0&&enemy.attackTime<=0){
     enemy.attackTime=.58;enemy.attackHit=false;enemy.attackSide=Math.random()<.5?-1:1;enemy.attackCooldown=1.15+Math.random()*.35;
-    if(dist<9){sound(125,.16,'sawtooth',.018,-55);sound(260,.09,'triangle',.012,-100);}
+    if(dist<9){goblinGrowl(true);sound(125,.16,'sawtooth',.018,-55);}
    }
    enemy.stepTimer-=dt;
    if(moving&&dist<8&&enemy.stepTimer<=0){
     sound(72+Math.random()*22,.055,'triangle',.008,-25);
     enemy.stepTimer=.42+Math.random()*.18;
+   }
+   enemy.growlTimer-=dt;
+   if(dist<11&&enemy.growlTimer<=0){
+    goblinGrowl(false);
+    enemy.growlTimer=3.2+Math.random()*5.5;
    }
    if(enemy.attackTime>0){
     enemy.attackTime=Math.max(0,enemy.attackTime-dt);
