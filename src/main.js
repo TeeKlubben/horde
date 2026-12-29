@@ -49,6 +49,8 @@ for(let i=0;i<38;i++){
 const campBarriers=[];
 const campObstacles=[];
 const campClimbables=[];
+const campGates=[];
+let gateOpen=false,gateTarget=0;
 function buildMilitaryCamp(){
  const wood=new THREE.MeshStandardMaterial({color:0x68472b,roughness:1,flatShading:true});
  const woodLight=new THREE.MeshStandardMaterial({color:0x91663b,roughness:1,flatShading:true});
@@ -96,13 +98,20 @@ function buildMilitaryCamp(){
  palisade(campX+halfW,campZ-halfD,campX+halfW,campZ+halfD);
  palisade(campX+halfW,campZ+halfD,campX-halfW,campZ+halfD);
  palisade(campX-halfW,campZ+halfD,campX-halfW,campZ-halfD,halfD,5.2);
- // Two open wooden gate leaves, hinged at the entrance posts.
- const gateY=heightAt(campX-halfW,campZ+halfD);
+ // Double gate mounted directly in the west-wall opening.
+ const gateZ=campZ+halfD,gateX=campX-halfW,gateY=heightAt(gateX,gateZ);
  for(const side of [-1,1]){
-  const hingeX=campX+(side===-1?-2.6:2.6);
-  const leaf=box(hingeX+(side===-1?1.35:-1.35),gateY+1.12,campZ+halfD,2.7,2.15,.22,wood);
-  leaf.rotation.y=side===-1?-.48:.48;
-  for(let k=0;k<4;k++)box(hingeX+(side===-1?1.35:-1.35),gateY+.25+k*.55,campZ+halfD-.13,.12,.12,.34,woodLight);
+  const pivot=new THREE.Group();
+  pivot.position.set(gateX,gateY,gateZ+side*2.6);
+  scene.add(pivot);
+  const leaf=new THREE.Mesh(new THREE.BoxGeometry(.18,2.16,2.6),wood);
+  leaf.position.set(0,1.08,-side*1.3);
+  leaf.castShadow=true;leaf.receiveShadow=true;pivot.add(leaf);
+  for(let k=0;k<4;k++){
+   const brace=new THREE.Mesh(new THREE.BoxGeometry(.23,.12,.12),woodLight);
+   brace.position.set(.03,.25+k*.5,-side*1.3);pivot.add(brace);
+  }
+  campGates.push({pivot,side});
  }
 
  // Watchtowers at the back corners, with raised decks, roofs and visible ladders.
@@ -173,7 +182,7 @@ function buildMilitaryCamp(){
   const crate=box(x,heightAt(x,z)+.42,z,.9,.82,.9,crateMat);
   for(let i=-1;i<=1;i++)box(x+i*.25,heightAt(x,z)+.44,z+.46,.055,.76,.035,woodLight);
  }
- campObstacles.push({x:campX-7,z:campZ+5,r:.62,height:.82,baseY:heightAt(campX-7,campZ+5)},{x:campX+7,z:campZ+5,r:.62,height:.82,baseY:heightAt(campX+7,campZ+5)},{x:campX+7,z:campZ-5,r:.62,height:.82,baseY:heightAt(campX+7,campZ-5)});
+ campObstacles.push({x:campX-7,z:campZ+5,r:.62,height:.82,baseY:heightAt(campX-7,campZ+5),halfX:.45,halfZ:.45,crate:true},{x:campX+7,z:campZ+5,r:.62,height:.82,baseY:heightAt(campX+7,campZ+5),halfX:.45,halfZ:.45,crate:true},{x:campX+7,z:campZ-5,r:.62,height:.82,baseY:heightAt(campX+7,campZ-5),halfX:.45,halfZ:.45,crate:true});
  const fireX=campX-1,fireZ=campZ+1,fireY=heightAt(fireX,fireZ);
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.8,.16,5,9),stoneMat);
  ring.rotation.x=Math.PI/2;ring.position.set(fireX,fireY+.13,fireZ);scene.add(ring);
@@ -390,7 +399,11 @@ function lock(){renderer.domElement.requestPointerLock?.();}
 startBtn.addEventListener('click',()=>{started=true;audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();intro.style.display='none';lock();});
 document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===renderer.domElement;cross.style.display=locked?'block':'none';if(started&&!locked){intro.style.display='flex';startBtn.textContent='ПРОДОЛЖИТЬ';}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0022;pitch-=e.movementY*.0018;pitch=Math.max(-1.35,Math.min(1.35,pitch));});
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();});
+document.addEventListener('keydown',e=>{
+ keys[e.code]=true;
+ if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+ if(e.code==='KeyE'&&started&&document.pointerLockElement===renderer.domElement&&Math.hypot(camera.position.x+35,camera.position.z+7)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}
+});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 function attack(){
  if(!started||document.pointerLockElement!==renderer.domElement||attackCooldown>0)return;
@@ -421,6 +434,46 @@ function attack(){
 }
 document.addEventListener('mousedown',e=>{if(e.button===0)attack();});
 
+// Grid A* navigation for goblins.
+const NAV_CELL=1.5,NAV_COUNT=Math.ceil(size/NAV_CELL);
+function navBlocked(ix,iz,radius){
+ const x=(ix+.5)*NAV_CELL-size/2,z=(iz+.5)*NAV_CELL-size/2;
+ if(Math.abs(x)>size/2-2||Math.abs(z)>size/2-2)return true;
+ for(const wall of campBarriers){
+  const vx=wall.x2-wall.x1,vz=wall.z2-wall.z1;
+  const t=THREE.MathUtils.clamp(((x-wall.x1)*vx+(z-wall.z1)*vz)/(vx*vx+vz*vz),0,1);
+  if(Math.hypot(x-wall.x1-vx*t,z-wall.z1-vz*t)<radius)return true;
+ }
+ if(!gateOpen&&Math.abs(x+35)<1&&Math.abs(z+7)<2.7)return true;
+ for(const o of campObstacles)if(Math.hypot(x-o.x,z-o.z)<o.r+radius)return true;
+ return false;
+}
+function findGoblinPath(sx,sz,tx,tz,radius){
+ const cell=v=>THREE.MathUtils.clamp(Math.floor((v+size/2)/NAV_CELL),0,NAV_COUNT-1);
+ const si=cell(sx),sj=cell(sz),ti=cell(tx),tj=cell(tz),start=sj*NAV_COUNT+si,goal=tj*NAV_COUNT+ti;
+ if(start===goal)return [];
+ const total=NAV_COUNT*NAV_COUNT,g=new Float32Array(total),came=new Int32Array(total),closed=new Uint8Array(total),heap=[];
+ g.fill(Infinity);came.fill(-1);g[start]=0;
+ const h=id=>Math.hypot(id%NAV_COUNT-ti,((id/NAV_COUNT)|0)-tj);
+ function push(id,f){let i=heap.length;heap.push({id,f});while(i){const p=(i-1)>>1;if(heap[p].f<=f)break;heap[i]=heap[p];i=p;}heap[i]={id,f};}
+ function pop(){const out=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].f<heap[c].f)c++;if(heap[c].f>=last.f)break;heap[i]=heap[c];i=c;}heap[i]=last;}return out;}
+ push(start,h(start));let loops=0,reached=false;
+ while(heap.length&&loops++<5000){
+  const id=pop().id;if(closed[id])continue;if(id===goal){reached=true;break;}closed[id]=1;
+  const x=id%NAV_COUNT,z=(id/NAV_COUNT)|0;
+  for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+   if(!dx&&!dz)continue;const nx=x+dx,nz=z+dz;
+   if(nx<0||nz<0||nx>=NAV_COUNT||nz>=NAV_COUNT||navBlocked(nx,nz,radius))continue;
+   if(dx&&dz&&(navBlocked(x+dx,z,radius)||navBlocked(x,z+dz,radius)))continue;
+   const next=nz*NAV_COUNT+nx,cost=g[id]+(dx&&dz?1.414:1);
+   if(cost<g[next]){g[next]=cost;came[next]=id;push(next,cost+h(next));}
+  }
+ }
+ if(!reached)return [];
+ const path=[];let id=goal;
+ while(id!==start&&id!==-1){path.push({x:((id%NAV_COUNT)+.5)*NAV_CELL-size/2,z:(((id/NAV_COUNT)|0)+.5)*NAV_CELL-size/2});id=came[id];}
+ return path.reverse();
+}
 function animate(now){
  requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
  if(started&&document.pointerLockElement===renderer.domElement){
