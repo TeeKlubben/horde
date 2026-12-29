@@ -318,7 +318,7 @@ function spawnWave(){
 }
 
 const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;
-let yaw=0,pitch=0;const velocity=new THREE.Vector3();let jumpHeight=0,jumpVelocity=0;
+let yaw=0,pitch=0;const velocity=new THREE.Vector3();let jumpHeight=0,jumpVelocity=0,standingCrate=null;
 const intro=document.querySelector('#intro'),cross=document.querySelector('#crosshair');
 
 // First-person arms and sword, attached to the camera so they follow the view.
@@ -402,7 +402,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==rende
 document.addEventListener('keydown',e=>{
  keys[e.code]=true;
  if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
- if(e.code==='KeyE'&&started&&document.pointerLockElement===renderer.domElement&&Math.hypot(camera.position.x+35,camera.position.z+7)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}
+ if(e.code==='KeyE'&&started&&document.pointerLockElement===renderer.domElement&&Math.hypot(camera.position.x+35,camera.position.z+18)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}
 });
 document.addEventListener('keyup',e=>keys[e.code]=false);
 function attack(){
@@ -444,7 +444,7 @@ function navBlocked(ix,iz,radius){
   const t=THREE.MathUtils.clamp(((x-wall.x1)*vx+(z-wall.z1)*vz)/(vx*vx+vz*vz),0,1);
   if(Math.hypot(x-wall.x1-vx*t,z-wall.z1-vz*t)<radius)return true;
  }
- if(!gateOpen&&Math.abs(x+35)<1&&Math.abs(z+7)<2.7)return true;
+ if(!gateOpen&&Math.abs(x+35)<1&&Math.abs(z+18)<2.7)return true;
  for(const o of campObstacles)if(Math.hypot(x-o.x,z-o.z)<o.r+radius)return true;
  return false;
 }
@@ -510,14 +510,28 @@ function animate(now){
   for(const obstacle of campObstacles){
    const dx=camera.position.x-obstacle.x,dz=camera.position.z-obstacle.z,d=Math.hypot(dx,dz),min=obstacle.r+playerRadius;
    const feetY=heightAt(camera.position.x,camera.position.z)+jumpHeight;
-   const canStepOver=obstacle.height&&feetY>obstacle.baseY+obstacle.height+.08;
+   const canStepOver=obstacle.height&&feetY>=obstacle.baseY+obstacle.height-.06;
    if(d<min&&!canStepOver&&!activeLadder){const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0;camera.position.x=obstacle.x+nx*min;camera.position.z=obstacle.z+nz*min;}
   }
   camera.position.x=THREE.MathUtils.clamp(camera.position.x,-size/2+3,size/2-3);
   camera.position.z=THREE.MathUtils.clamp(camera.position.z,-size/2+3,size/2-3);
   if(keys.Space&&jumpHeight<=0.001){jumpVelocity=6.4;sound(155,.12,'triangle',.035,95);}
   const wasAirborne=jumpHeight>0;
-  if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=18*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0){jumpVelocity=0;if(wasAirborne)sound(85,.10,'triangle',.045,-35);}}
+  const supported=standingCrate&&Math.abs(camera.position.x-standingCrate.x)<.47&&Math.abs(camera.position.z-standingCrate.z)<.47;
+  if(supported&&jumpVelocity<=0){
+   jumpHeight=Math.max(0,standingCrate.baseY+standingCrate.height-heightAt(camera.position.x,camera.position.z));
+  }else{
+   standingCrate=null;
+   const previousJump=jumpHeight;
+   if(jumpHeight>0||jumpVelocity>0){
+    jumpVelocity-=18*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);
+    if(jumpVelocity<0){
+     const landing=campObstacles.find(o=>o.crate&&Math.abs(camera.position.x-o.x)<.47&&Math.abs(camera.position.z-o.z)<.47&&heightAt(camera.position.x,camera.position.z)+previousJump>=o.baseY+o.height&&heightAt(camera.position.x,camera.position.z)+jumpHeight<=o.baseY+o.height);
+     if(landing){jumpHeight=Math.max(0,landing.baseY+landing.height-heightAt(camera.position.x,camera.position.z));jumpVelocity=0;standingCrate=landing;}
+    }
+    if(jumpHeight===0){jumpVelocity=0;if(wasAirborne&&!standingCrate)sound(85,.10,'triangle',.045,-35);}
+   }
+  }
   const ladderSurface=activeLadder?THREE.MathUtils.lerp(activeLadder.base,activeLadder.deckY,climbProgress):heightAt(camera.position.x,camera.position.z);
   camera.position.y=ladderSurface+(crouching?1.05:1.7)+jumpHeight;
   camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
