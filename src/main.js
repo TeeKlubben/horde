@@ -328,12 +328,47 @@ function makeGoblin(x,z,isBrute=false){
  goblins.push({mesh:g,head,arms,legs,isBrute,radius:isBrute?.62:.44,xp:isBrute?75:25,gold:isBrute?15:5,damage:isBrute?18:7,attackRange:isBrute?2.05:1.55,attackDuration:isBrute?.78:.58,speed:isBrute?1.22:1.65+Math.random()*.35,phase:Math.random()*6,hp:isBrute?9:3,attackCooldown:isBrute?1.1+Math.random():.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5,path:[],pathTimer:Math.random()*.8,pathTargetX:Infinity,pathTargetZ:Infinity});
 }
 let wave=1,xp=0,gold=0,nextWaveTimer=-1;
+
+let merchantShopOpen=false;
+const merchantPosition=new THREE.Vector3(5,0,1);
+function buildMerchant(){
+ const g=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1,flatShading:true}),cloth=new THREE.MeshStandardMaterial({color:0x8a623b,roughness:1,flatShading:true}),dark=new THREE.MeshStandardMaterial({color:0x30271d});
+ function part(geo,mat,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;g.add(m);}
+ part(new THREE.CylinderGeometry(.27,.34,.72,7),cloth,0,.62,0);
+ part(new THREE.SphereGeometry(.31,8,6),skin,0,1.22,0,1,1.05,.9);
+ part(new THREE.ConeGeometry(.38,.48,6),cloth,0,1.65,0);
+ for(const side of [-1,1]){part(new THREE.ConeGeometry(.12,.34,4),skin,side*.37,1.25,0,1,1,.65);part(new THREE.SphereGeometry(.055,6,5),new THREE.MeshBasicMaterial({color:0xe9d9a0}),side*.12,1.25,.27);}
+ part(new THREE.BoxGeometry(.18,.05,.04),dark,0,1.08,.29);
+ part(new THREE.BoxGeometry(.42,.48,.22),cloth,0,.72,-.29);
+ g.position.set(merchantPosition.x,heightAt(merchantPosition.x,merchantPosition.z),merchantPosition.z);scene.add(g);
+ const sign=new THREE.Mesh(new THREE.BoxGeometry(.8,.42,.08),new THREE.MeshStandardMaterial({color:0x79502d,roughness:1}));sign.position.set(merchantPosition.x,heightAt(merchantPosition.x,merchantPosition.z)+2.05,merchantPosition.z);scene.add(sign);
+}
+buildMerchant();
+const shopPanel=document.createElement('div');shopPanel.id='merchant-panel';
+shopPanel.innerHTML='<div class="merchant-window"><div class="merchant-title">ТОРГОВЕЦ-ГОБЛИН</div><p>Испытай удачу. За золото я выбью тебе случайное оружие!</p><div class="merchant-weapons">БУЛАВА · НОЖ · ЛУК · БОЛЬШОЙ МЕЧ</div><div id="merchant-balance">ЗОЛОТО: 0</div><button id="merchant-buy">КУПИТЬ СЛУЧАЙНОЕ ОРУЖИЕ — 30 ЗОЛОТЫХ</button><button id="merchant-close">УЙТИ</button></div>';
+document.querySelector('#app').append(shopPanel);
+const merchantBuy=shopPanel.querySelector('#merchant-buy');
+function closeMerchant(){merchantShopOpen=false;shopPanel.classList.remove('visible');if(started)renderer.domElement.requestPointerLock?.();}
+function openMerchant(){merchantShopOpen=true;shopPanel.classList.add('visible');shopPanel.querySelector('#merchant-balance').textContent='ЗОЛОТО: '+gold;merchantBuy.disabled=gold<30;document.exitPointerLock?.();}
+shopPanel.querySelector('#merchant-close').addEventListener('click',closeMerchant);
+merchantBuy.addEventListener('click',()=>{
+ if(gold<30)return;
+ gold-=30;
+ const pool=['mace','knife','bow','greatsword'],choice=pool[Math.floor(Math.random()*pool.length)];
+ setWeapon(choice);
+ shopPanel.querySelector('#merchant-balance').textContent='ЗОЛОТО: '+gold;
+ merchantBuy.disabled=gold<30;
+ shopPanel.querySelector('.merchant-weapons').textContent='ТЕБЕ ДОСТАЛОСЬ: '+({mace:'БУЛАВА',knife:'НОЖ',bow:'ЛУК',greatsword:'БОЛЬШОЙ МЕЧ'}[choice]);
+ updateProgressHud();sound(740,.24,'triangle',.05,260);
+});
+
 const waveEl=document.querySelector('#wave'),xpEl=document.querySelector('#xp'),messageEl=document.querySelector('#message');
 function updateProgressHud(){
  document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
  waveEl.textContent='ВОЛНА: '+wave;
  xpEl.textContent='ОПЫТ: '+xp+' XP';
  document.querySelector('#gold').textContent='ЗОЛОТО: '+gold;
+ if(merchantShopOpen){shopPanel.querySelector('#merchant-balance').textContent='ЗОЛОТО: '+gold;merchantBuy.disabled=gold<30;}
 }
 function spawnWave(){
  const count=10+(wave-1)*4;
@@ -428,6 +463,27 @@ const grip=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.28,8),leatherMat)
 grip.position.y=-.07;sword.add(grip);
 const pommel=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),darkSteelMat);
 pommel.position.y=-.23;sword.add(pommel);
+
+const weapons={sword,mace:new THREE.Group(),knife:new THREE.Group(),bow:new THREE.Group(),greatsword:new THREE.Group()};
+for(const [name,group] of Object.entries(weapons)){if(name!=='sword'){group.position.copy(sword.position);group.rotation.copy(sword.rotation);weaponArm.add(group);}}
+function weaponPart(group,geo,mat,pos){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);group.add(m);return m;}
+weaponPart(weapons.mace,new THREE.CylinderGeometry(.045,.055,.72,7),leatherMat,[0,.28,0]);
+weaponPart(weapons.mace,new THREE.DodecahedronGeometry(.19,0),darkSteelMat,[0,.72,0]);
+for(let i=0;i<6;i++){const a=i*Math.PI/3;weaponPart(weapons.mace,new THREE.ConeGeometry(.055,.15,4),steelMat,[Math.cos(a)*.17,.72,Math.sin(a)*.17]);}
+weaponPart(weapons.knife,new THREE.CylinderGeometry(.035,.045,.22,7),leatherMat,[0,-.02,0]);
+weaponPart(weapons.knife,new THREE.BoxGeometry(.045,.42,.025),steelMat,[0,.29,0]);
+weaponPart(weapons.knife,new THREE.ConeGeometry(.035,.13,4),steelMat,[0,.56,0]);
+const bowCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-.25,0),new THREE.Vector3(-.2,.05,0),new THREE.Vector3(-.24,.42,0),new THREE.Vector3(0,.78,0),new THREE.Vector3(.24,.42,0),new THREE.Vector3(.2,.05,0),new THREE.Vector3(0,-.25,0)]);
+weaponPart(weapons.bow,new THREE.TubeGeometry(bowCurve,18,.045,5,false),new THREE.MeshStandardMaterial({color:0x79502d,roughness:1}),[0,0,0]);
+weapons.bow.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-.25,.01),new THREE.Vector3(0,.78,.01)]),new THREE.LineBasicMaterial({color:0xd9c69a})));
+weaponPart(weapons.greatsword,new THREE.BoxGeometry(.16,1.05,.045),steelMat,[0,.68,0]);
+weaponPart(weapons.greatsword,new THREE.ConeGeometry(.105,.22,4),steelMat,[0,1.31,0]);
+weaponPart(weapons.greatsword,new THREE.BoxGeometry(.46,.075,.09),darkSteelMat,[0,.12,0]);
+weaponPart(weapons.greatsword,new THREE.CylinderGeometry(.055,.06,.36,8),leatherMat,[0,-.1,0]);
+let currentWeapon='sword';
+function setWeapon(name){currentWeapon=name;for(const [key,group] of Object.entries(weapons))group.visible=key===name;attackCooldown=0;}
+setWeapon('sword');
+
 arms.visible=false;
 let attackCooldown=0,attackTime=0,attackDirection=1,attackVariant=0;
 const bloodParticles=[];
@@ -464,26 +520,27 @@ document.addEventListener('keydown',e=>{
  keys[e.code]=true;
  if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
  if(e.code==='KeyB'&&!e.repeat&&started){e.preventDefault();toggleSkillPanel();return;}
- if(e.code==='KeyE'&&started&&document.pointerLockElement===renderer.domElement&&Math.hypot(camera.position.x+35,camera.position.z+18)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}
+ if(e.code==='KeyE'&&started&&document.pointerLockElement===renderer.domElement){if(Math.hypot(camera.position.x-merchantPosition.x,camera.position.z-merchantPosition.z)<4){openMerchant();return;}if(Math.hypot(camera.position.x-35,camera.position.z+30)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}}
 });
 document.addEventListener('keyup',e=>keys[e.code]=false);
 function attack(){
  if(!started||document.pointerLockElement!==renderer.domElement||attackCooldown>0)return;
- attackCooldown=.48;attackTime=.30;attackDirection=attackVariant++%2===0?1:-1;sound(190,.16,'sawtooth',.025,-115);
+ const weaponStats={sword:{cooldown:.48,damage:1,range:3.1,cone:.78},mace:{cooldown:.78,damage:3,range:3.2,cone:.72},knife:{cooldown:.25,damage:1,range:2.45,cone:.86},bow:{cooldown:.72,damage:2,range:18,cone:.97},greatsword:{cooldown:.72,damage:2,range:3.8,cone:.66}}[currentWeapon];
+ attackCooldown=weaponStats.cooldown;attackTime=.30;attackDirection=attackVariant++%2===0?1:-1;sound(190,.16,'sawtooth',.025,-115);
  const forward=new THREE.Vector3();camera.getWorldDirection(forward);
  const targets=[];
  for(const enemy of goblins){
   const aim=new THREE.Vector3(enemy.mesh.position.x,camera.position.y-.45,enemy.mesh.position.z);
   const to=aim.sub(camera.position),distance=to.length();
-  if(distance>3.1)continue;
+  if(distance>weaponStats.range)continue;
   to.normalize();
-  if(forward.dot(to)>.78)targets.push({enemy,distance});
+  if(forward.dot(to)>weaponStats.cone)targets.push({enemy,distance});
  }
  targets.sort((a,b)=>a.distance-b.distance);
- const hitTargets=slayUnlocked?targets:targets.slice(0,1);
+ const hitTargets=(slayUnlocked||currentWeapon==='greatsword'||currentWeapon==='mace')?targets:targets.slice(0,1);
  for(const {enemy} of hitTargets){
   sound(115,.11,'square',.055,-45);
-  enemy.hp-=1;
+  enemy.hp-=weaponStats.damage;
   spawnBlood(enemy);
   const away=new THREE.Vector3(enemy.mesh.position.x-camera.position.x,0,enemy.mesh.position.z-camera.position.z).normalize();
   enemy.mesh.position.addScaledVector(away,.42);
