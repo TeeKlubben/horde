@@ -481,11 +481,12 @@ weaponPart(weapons.greatsword,new THREE.ConeGeometry(.105,.22,4),steelMat,[0,1.3
 weaponPart(weapons.greatsword,new THREE.BoxGeometry(.46,.075,.09),darkSteelMat,[0,.12,0]);
 weaponPart(weapons.greatsword,new THREE.CylinderGeometry(.055,.06,.36,8),leatherMat,[0,-.1,0]);
 let currentWeapon='sword';
+let attackCooldown=0;
 function setWeapon(name){currentWeapon=name;for(const [key,group] of Object.entries(weapons))group.visible=key===name;attackCooldown=0;}
 setWeapon('sword');
 
 arms.visible=false;
-let attackCooldown=0,attackTime=0,attackDirection=1,attackVariant=0;
+let attackTime=0,attackDirection=1,attackVariant=0;
 const bloodParticles=[];
 function spawnBlood(enemy){
  const origin=new THREE.Vector3(enemy.mesh.position.x,enemy.mesh.position.y+1.05,enemy.mesh.position.z);
