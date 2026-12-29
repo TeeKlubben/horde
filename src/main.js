@@ -99,7 +99,7 @@ function buildMilitaryCamp(){
  palisade(campX+halfW,campZ+halfD,campX-halfW,campZ+halfD);
  palisade(campX-halfW,campZ+halfD,campX-halfW,campZ-halfD,halfD,5.2);
  // Double gate mounted directly in the west-wall opening.
- const gateZ=campZ+halfD,gateX=campX-halfW,gateY=heightAt(gateX,gateZ);
+ const gateZ=campZ,gateX=campX-halfW,gateY=heightAt(gateX,gateZ);
  for(const side of [-1,1]){
   const pivot=new THREE.Group();
   pivot.position.set(gateX,gateY,gateZ+side*2.6);
