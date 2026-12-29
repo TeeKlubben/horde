@@ -95,7 +95,7 @@ function buildMilitaryCamp(){
  const canvasA=new THREE.MeshStandardMaterial({color:0x9b865d,roughness:1,side:THREE.DoubleSide,flatShading:true});
  const canvasB=new THREE.MeshStandardMaterial({color:0x77734e,roughness:1,side:THREE.DoubleSide,flatShading:true});
  const dark=new THREE.MeshStandardMaterial({color:0x30271d,roughness:1,side:THREE.DoubleSide});
- const campX=-22,campZ=-18,halfW=13,halfD=11;
+ const campX=30,campZ=-30,halfW=13,halfD=11;
  const postRadius=.17,wallHeight=2.65,spacing=.72;
  function box(x,y,z,sx,sy,sz,mat){
   const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);
