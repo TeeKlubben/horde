@@ -515,7 +515,7 @@ function goblinGrowl(angry=false){
 }
 function lock(){renderer.domElement.requestPointerLock?.();}
 startBtn.addEventListener('click',()=>{started=true;audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();intro.style.display='none';lock();});
-document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===renderer.domElement;cross.style.display=locked?'block':'none';if(started&&!locked&&!skillPanelOpen){intro.style.display='flex';startBtn.textContent='ПРОДОЛЖИТЬ';}});
+document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===renderer.domElement;cross.style.display=locked?'block':'none';if(started&&locked){intro.style.display='none';}else if(started&&!merchantShopOpen&&!skillPanelOpen){intro.style.display='flex';startBtn.textContent='ПРОДОЛЖИТЬ';}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0022;pitch-=e.movementY*.0018;pitch=Math.max(-1.35,Math.min(1.35,pitch));});
 document.addEventListener('keydown',e=>{
  keys[e.code]=true;
