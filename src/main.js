@@ -46,6 +46,8 @@ for(let i=0;i<38;i++){
 }
 
 // A small wooden military outpost built into the uneven terrain.
+const campBarriers=[];
+const campObstacles=[];
 function buildMilitaryCamp(){
  const wood=new THREE.MeshStandardMaterial({color:0x68472b,roughness:1,flatShading:true});
  const woodLight=new THREE.MeshStandardMaterial({color:0x91663b,roughness:1,flatShading:true});
@@ -68,26 +70,24 @@ function buildMilitaryCamp(){
  }
  function palisade(x1,z1,x2,z2,gapCenter=null,gapWidth=0){
   const length=Math.hypot(x2-x1,z2-z1),steps=Math.ceil(length/spacing);
+  const points=[];
   for(let i=0;i<=steps;i++){
    const t=i/steps,x=THREE.MathUtils.lerp(x1,x2,t),z=THREE.MathUtils.lerp(z1,z2,t);
+   points.push({x,z,d:t*length});
    if(gapCenter!==null&&Math.abs(t*length-gapCenter)<gapWidth/2)continue;
    stake(x,z);
   }
-  const midX=(x1+x2)/2,midZ=(z1+z2)/2,y=heightAt(midX,midZ);
-  const railLen=length-(gapWidth||0);
-  if(gapWidth===0){
-   const rail=box(midX,y+1.05,midZ,railLen,.16,.18,woodLight);
-   rail.rotation.y=Math.atan2(x2-x1,z2-z1);
-   const rail2=box(midX,y+1.95,midZ,railLen,.14,.16,wood);
-   rail2.rotation.y=Math.atan2(x2-x1,z2-z1);
-  }else{
-   const gateW=gapWidth/2;
-   for(const side of [-1,1]){
-    const cx=midX+(x2-x1)/length*(gapCenter+side*(gapWidth/4));
-    const cz=midZ+(z2-z1)/length*(gapCenter+side*(gapWidth/4));
-    const rail=box(cx,y+1.05,cz,gateW,.16,.18,woodLight);rail.rotation.y=Math.atan2(x2-x1,z2-z1);
-    const rail2=box(cx,y+1.95,cz,gateW,.14,.16,wood);rail2.rotation.y=Math.atan2(x2-x1,z2-z1);
+  // Short rail sections follow the wall instead of creating long misplaced beams.
+  for(let i=0;i<points.length-1;i++){
+   const a=points[i],b=points[i+1],midD=(a.d+b.d)/2;
+   if(gapCenter!==null&&Math.abs(midD-gapCenter)<gapWidth/2+.15)continue;
+   const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+   const angle=Math.atan2(-dz,dx),mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,my=heightAt(mx,mz);
+   for(const [h,mat] of [[1.05,woodLight],[1.95,wood]]){
+    const beam=box(mx,my+h,mz,len+.08,.13,.14,mat);
+    beam.rotation.y=angle;
    }
+   campBarriers.push({x1:a.x,z1:a.z,x2:b.x,z2:b.z});
   }
  }
  // Four-sided palisade, with a broad entrance in the front wall.
@@ -95,6 +95,15 @@ function buildMilitaryCamp(){
  palisade(campX+halfW,campZ-halfD,campX+halfW,campZ+halfD);
  palisade(campX+halfW,campZ+halfD,campX-halfW,campZ+halfD);
  palisade(campX-halfW,campZ+halfD,campX-halfW,campZ-halfD,.5,5.2);
+ // Two open wooden gate leaves, hinged at the entrance posts.
+ const gateY=heightAt(campX-halfW,campZ+halfD);
+ for(const side of [-1,1]){
+  const hingeX=campX-halfW+(side===-1?0:5.2);
+  const leaf=box(hingeX+(side===-1?1.35:-1.35),gateY+1.12,campZ+halfD,2.7,2.15,.22,wood);
+  leaf.rotation.y=side===-1?-.48:.48;
+  for(let k=0;k<4;k++)box(hingeX+(side===-1?1.35:-1.35),gateY+.25+k*.55,campZ+halfD-.13,.12,.12,.34,woodLight);
+ }
+
  // Watchtowers at the back corners, with raised decks, roofs and visible ladders.
  function tower(x,z){
   const base=heightAt(x,z),deckY=base+3.15;
@@ -103,14 +112,21 @@ function buildMilitaryCamp(){
    post.position.set(x+dx,base+1.6,z+dz);post.castShadow=true;scene.add(post);
   }
   const deck=box(x,deckY,z,2.25,.24,2.25,woodLight);
+  // Guard rails leave a clear doorway on the camp-facing side for the ladder.
   for(let i=0;i<5;i++){
-   const rail=box(x-1.03+i*.515,deckY+.62,z-1.03,.09,1.05,.09,wood);
-   const rail2=box(x-1.03+i*.515,deckY+.62,z+1.03,.09,1.05,.09,wood);
-   const sideRail=box(x-1.03,deckY+.62,z-1.03+i*.515,.09,1.05,.09,wood);
-   const sideRail2=box(x+1.03,deckY+.62,z-1.03+i*.515,.09,1.05,.09,wood);
+   const px=x-1.03+i*.515;
+   box(px,deckY+.62,z-1.03,.09,1.05,.09,wood);
+   if(Math.abs(px-x)>.48)box(px,deckY+.62,z+1.03,.09,1.05,.09,wood);
+  }
+  for(let i=0;i<5;i++){
+   const pz=z-1.03+i*.515;
+   box(x-1.03,deckY+.62,pz,.09,1.05,.09,wood);
+   box(x+1.03,deckY+.62,pz,.09,1.05,.09,wood);
   }
   box(x,deckY+.18,z-1.03,2.1,.12,.12,woodLight);
-  box(x,deckY+.18,z+1.03,2.1,.12,.12,woodLight);
+  box(x-.77,deckY+.18,z+1.03,.55,.12,.12,woodLight);
+  box(x+.77,deckY+.18,z+1.03,.55,.12,.12,woodLight);
+  campObstacles.push({x,z,r:1.05});
   const roof=new THREE.Mesh(new THREE.ConeGeometry(1.75,1.55,4),wood);
   roof.position.set(x,deckY+2.05,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);
   // A leaning ladder with two rails and evenly spaced rungs.
@@ -148,12 +164,15 @@ function buildMilitaryCamp(){
  tent(campX-5,campZ-2,2.15,3.1,canvasA,.2);
  tent(campX+4.5,campZ-2.8,2.0,2.85,canvasB,-.35);
  tent(campX+1,campZ+5.2,1.65,2.45,canvasA,.7);
+ campObstacles.push({x:campX-5,z:campZ-2,r:2.05},{x:campX+4.5,z:campZ-2.8,r:1.9},{x:campX+1,z:campZ+5.2,r:1.55});
+
  // Supply crates and a simple central fire ring make the outpost feel occupied.
  const crateMat=new THREE.MeshStandardMaterial({color:0x76502f,roughness:1,flatShading:true});
  for(const [x,z] of [[campX-7,campZ+5],[campX+7,campZ+5],[campX+7,campZ-5]]){
   const crate=box(x,heightAt(x,z)+.42,z,.9,.82,.9,crateMat);
   for(let i=-1;i<=1;i++)box(x+i*.25,heightAt(x,z)+.44,z+.46,.055,.76,.035,woodLight);
  }
+ campObstacles.push({x:campX-7,z:campZ+5,r:.72},{x:campX+7,z:campZ+5,r:.72},{x:campX+7,z:campZ-5,r:.72});
  const fireX=campX-1,fireZ=campZ+1,fireY=heightAt(fireX,fireZ);
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.8,.16,5,9),stoneMat);
  ring.rotation.x=Math.PI/2;ring.position.set(fireX,fireY+.13,fireZ);scene.add(ring);
@@ -413,13 +432,29 @@ function animate(now){
   const move=new THREE.Vector3();
   if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
   if(move.lengthSq())move.normalize();
-  camera.position.addScaledVector(move,5.2*dt);
+  const crouching=!!keys.ControlLeft||!!keys.ControlRight;
+  const sprinting=!!keys.ShiftLeft||!!keys.ShiftRight;
+  const moveSpeed=crouching?2.45:(sprinting?8.2:5.2);
+  const oldX=camera.position.x,oldZ=camera.position.z;
+  camera.position.addScaledVector(move,moveSpeed*dt);
+  // Keep the player outside camp walls, towers, tents and supply crates.
+  const playerRadius=.42;
+  for(const wall of campBarriers){
+   const vx=wall.x2-wall.x1,vz=wall.z2-wall.z1;
+   const t=THREE.MathUtils.clamp(((camera.position.x-wall.x1)*vx+(camera.position.z-wall.z1)*vz)/(vx*vx+vz*vz),0,1);
+   const px=wall.x1+vx*t,pz=wall.z1+vz*t,dx=camera.position.x-px,dz=camera.position.z-pz,d=Math.hypot(dx,dz);
+   if(d<playerRadius){const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0;camera.position.x=px+nx*playerRadius;camera.position.z=pz+nz*playerRadius;}
+  }
+  for(const obstacle of campObstacles){
+   const dx=camera.position.x-obstacle.x,dz=camera.position.z-obstacle.z,d=Math.hypot(dx,dz),min=obstacle.r+playerRadius;
+   if(d<min){const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0;camera.position.x=obstacle.x+nx*min;camera.position.z=obstacle.z+nz*min;}
+  }
+  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-size/2+3,size/2-3);
+  camera.position.z=THREE.MathUtils.clamp(camera.position.z,-size/2+3,size/2-3);
   if(keys.Space&&jumpHeight<=0.001){jumpVelocity=6.4;sound(155,.12,'triangle',.035,95);}
   const wasAirborne=jumpHeight>0;
   if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=18*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0){jumpVelocity=0;if(wasAirborne)sound(85,.10,'triangle',.045,-35);}}
-  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-size/2+3,size/2-3);
-  camera.position.z=THREE.MathUtils.clamp(camera.position.z,-size/2+3,size/2-3);
-  camera.position.y=heightAt(camera.position.x,camera.position.z)+1.7+jumpHeight;
+  camera.position.y=heightAt(camera.position.x,camera.position.z)+(crouching?1.05:1.7)+jumpHeight;
   camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
   for(let i=bloodParticles.length-1;i>=0;i--){const p=bloodParticles[i];p.life-=dt;p.velocity.y-=7*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.scale.multiplyScalar(Math.max(0,1-dt*1.5));if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();bloodParticles.splice(i,1);}}
   damageCooldown-=dt;
