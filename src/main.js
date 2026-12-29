@@ -322,20 +322,21 @@ function makeGoblin(x,z,isBrute=false){
   legs.push({hip,knee,side});
  }
  g.position.set(x,heightAt(x,z),z);
- if(isBrute)g.scale.setScalar(1.42);
+ g.scale.setScalar(isBrute?1.28:.92);
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  scene.add(g);
- goblins.push({mesh:g,head,arms,legs,isBrute,radius:isBrute?.68:.48,xp:isBrute?75:25,damage:isBrute?18:7,attackRange:isBrute?2.05:1.55,attackDuration:isBrute?.78:.58,speed:isBrute?1.22:1.65+Math.random()*.35,phase:Math.random()*6,hp:isBrute?9:3,attackCooldown:isBrute?1.1+Math.random():.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5,path:[],pathTimer:Math.random()*.8,pathTargetX:Infinity,pathTargetZ:Infinity});
+ goblins.push({mesh:g,head,arms,legs,isBrute,radius:isBrute?.62:.44,xp:isBrute?75:25,gold:isBrute?15:5,damage:isBrute?18:7,attackRange:isBrute?2.05:1.55,attackDuration:isBrute?.78:.58,speed:isBrute?1.22:1.65+Math.random()*.35,phase:Math.random()*6,hp:isBrute?9:3,attackCooldown:isBrute?1.1+Math.random():.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5,path:[],pathTimer:Math.random()*.8,pathTargetX:Infinity,pathTargetZ:Infinity});
 }
-let wave=1,xp=0,nextWaveTimer=-1;
+let wave=1,xp=0,gold=0,nextWaveTimer=-1;
 const waveEl=document.querySelector('#wave'),xpEl=document.querySelector('#xp'),messageEl=document.querySelector('#message');
 function updateProgressHud(){
  document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
  waveEl.textContent='ВОЛНА: '+wave;
  xpEl.textContent='ОПЫТ: '+xp+' XP';
+ document.querySelector('#gold').textContent='ЗОЛОТО: '+gold;
 }
 function spawnWave(){
- const count=7+(wave-1)*3;
+ const count=10+(wave-1)*4;
  const bruteCount=Math.max(1,Math.floor(count/7));
  const bruteStart=Math.floor(Math.random()*count);
  for(let i=0;i<count;i++){
@@ -490,6 +491,7 @@ function attack(){
    scene.remove(enemy.mesh);
    goblins.splice(goblins.indexOf(enemy),1);
    xp+=enemy.xp;
+   gold+=enemy.gold;
    updateProgressHud();
    sound(520,.10,'triangle',.025,180);
   }
