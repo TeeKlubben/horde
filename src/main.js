@@ -48,6 +48,7 @@ for(let i=0;i<38;i++){
 // A small wooden military outpost built into the uneven terrain.
 const campBarriers=[];
 const campObstacles=[];
+const campClimbables=[];
 function buildMilitaryCamp(){
  const wood=new THREE.MeshStandardMaterial({color:0x68472b,roughness:1,flatShading:true});
  const woodLight=new THREE.MeshStandardMaterial({color:0x91663b,roughness:1,flatShading:true});
@@ -126,7 +127,7 @@ function buildMilitaryCamp(){
   box(x,deckY+.18,z-1.03,2.1,.12,.12,woodLight);
   box(x-.77,deckY+.18,z+1.03,.55,.12,.12,woodLight);
   box(x+.77,deckY+.18,z+1.03,.55,.12,.12,woodLight);
-  campObstacles.push({x,z,r:.6});
+  campClimbables.push({x,z,base,deckY,halfWidth:.72,footZ:z+1.55,topZ:z-.75});
   const roof=new THREE.Mesh(new THREE.ConeGeometry(1.75,1.55,4),wood);
   roof.position.set(x,deckY+2.05,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);
   // A leaning ladder with two rails and evenly spaced rungs.
@@ -164,7 +165,7 @@ function buildMilitaryCamp(){
  tent(campX-5,campZ-2,2.15,3.1,canvasA,.2);
  tent(campX+4.5,campZ-2.8,2.0,2.85,canvasB,-.35);
  tent(campX+1,campZ+5.2,1.65,2.45,canvasA,.7);
- campObstacles.push({x:campX-5,z:campZ-2,r:2.05},{x:campX+4.5,z:campZ-2.8,r:1.9},{x:campX+1,z:campZ+5.2,r:1.55});
+ campObstacles.push({x:campX-5,z:campZ-2,r:2.05,height:3.1,baseY:heightAt(campX-5,campZ-2)},{x:campX+4.5,z:campZ-2.8,r:1.9,height:2.85,baseY:heightAt(campX+4.5,campZ-2.8)},{x:campX+1,z:campZ+5.2,r:1.55,height:2.45,baseY:heightAt(campX+1,campZ+5.2)});
 
  // Supply crates and a simple central fire ring make the outpost feel occupied.
  const crateMat=new THREE.MeshStandardMaterial({color:0x76502f,roughness:1,flatShading:true});
@@ -172,7 +173,7 @@ function buildMilitaryCamp(){
   const crate=box(x,heightAt(x,z)+.42,z,.9,.82,.9,crateMat);
   for(let i=-1;i<=1;i++)box(x+i*.25,heightAt(x,z)+.44,z+.46,.055,.76,.035,woodLight);
  }
- campObstacles.push({x:campX-7,z:campZ+5,r:.72},{x:campX+7,z:campZ+5,r:.72},{x:campX+7,z:campZ-5,r:.72});
+ campObstacles.push({x:campX-7,z:campZ+5,r:.62,height:.82,baseY:heightAt(campX-7,campZ+5)},{x:campX+7,z:campZ+5,r:.62,height:.82,baseY:heightAt(campX+7,campZ+5)},{x:campX+7,z:campZ-5,r:.62,height:.82,baseY:heightAt(campX+7,campZ-5)});
  const fireX=campX-1,fireZ=campZ+1,fireY=heightAt(fireX,fireZ);
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.8,.16,5,9),stoneMat);
  ring.rotation.x=Math.PI/2;ring.position.set(fireX,fireY+.13,fireZ);scene.add(ring);
@@ -445,23 +446,48 @@ function animate(now){
    const px=wall.x1+vx*t,pz=wall.z1+vz*t,dx=camera.position.x-px,dz=camera.position.z-pz,d=Math.hypot(dx,dz);
    if(d<playerRadius){const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0;camera.position.x=px+nx*playerRadius;camera.position.z=pz+nz*playerRadius;}
   }
+  // Climb a tower ladder by walking forward along its rails.
+  let activeLadder=null,climbProgress=0;
+  for(const ladder of campClimbables){
+   const withinX=Math.abs(camera.position.x-ladder.x)<ladder.halfWidth;
+   const t=(ladder.footZ-camera.position.z)/(ladder.footZ-ladder.topZ);
+   if(withinX&&t>=-.08&&t<=1.08){activeLadder=ladder;climbProgress=THREE.MathUtils.clamp(t,0,1);break;}
+  }
   for(const obstacle of campObstacles){
    const dx=camera.position.x-obstacle.x,dz=camera.position.z-obstacle.z,d=Math.hypot(dx,dz),min=obstacle.r+playerRadius;
-   if(d<min){const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0;camera.position.x=obstacle.x+nx*min;camera.position.z=obstacle.z+nz*min;}
+   const feetY=heightAt(camera.position.x,camera.position.z)+jumpHeight;
+   const canStepOver=obstacle.height&&feetY>obstacle.baseY+obstacle.height+.08;
+   if(d<min&&!canStepOver&&!activeLadder){const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0;camera.position.x=obstacle.x+nx*min;camera.position.z=obstacle.z+nz*min;}
   }
   camera.position.x=THREE.MathUtils.clamp(camera.position.x,-size/2+3,size/2-3);
   camera.position.z=THREE.MathUtils.clamp(camera.position.z,-size/2+3,size/2-3);
   if(keys.Space&&jumpHeight<=0.001){jumpVelocity=6.4;sound(155,.12,'triangle',.035,95);}
   const wasAirborne=jumpHeight>0;
   if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=18*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0){jumpVelocity=0;if(wasAirborne)sound(85,.10,'triangle',.045,-35);}}
-  camera.position.y=heightAt(camera.position.x,camera.position.z)+(crouching?1.05:1.7)+jumpHeight;
+  const ladderSurface=activeLadder?THREE.MathUtils.lerp(activeLadder.base,activeLadder.deckY,climbProgress):heightAt(camera.position.x,camera.position.z);
+  camera.position.y=ladderSurface+(crouching?1.05:1.7)+jumpHeight;
   camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
   for(let i=bloodParticles.length-1;i>=0;i--){const p=bloodParticles[i];p.life-=dt;p.velocity.y-=7*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.scale.multiplyScalar(Math.max(0,1-dt*1.5));if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();bloodParticles.splice(i,1);}}
   damageCooldown-=dt;
   for(const enemy of goblins){
    const p=enemy.mesh.position;const dx=camera.position.x-p.x,dz=camera.position.z-p.z;const dist=Math.hypot(dx,dz);
    const moving=dist>1.3;
-   if(moving){p.x+=dx/dist*enemy.speed*dt;p.z+=dz/dist*enemy.speed*dt;}
+   if(moving){
+    const oldGX=p.x,oldGZ=p.z;
+    p.x+=dx/dist*enemy.speed*dt;p.z+=dz/dist*enemy.speed*dt;
+    // Goblins collide with palisade segments instead of walking through them.
+    for(const wall of campBarriers){
+     const vx=wall.x2-wall.x1,vz=wall.z2-wall.z1;
+     const t=THREE.MathUtils.clamp(((p.x-wall.x1)*vx+(p.z-wall.z1)*vz)/(vx*vx+vz*vz),0,1);
+     const wx=wall.x1+vx*t,wz=wall.z1+vz*t,ox=p.x-wx,oz=p.z-wz,d=Math.hypot(ox,oz),min=enemy.radius+.2;
+     if(d<min){const nx=d>.001?ox/d:1,nz=d>.001?oz/d:0;p.x=wx+nx*min;p.z=wz+nz*min;}
+    }
+    for(const obstacle of campObstacles){
+     const ox=p.x-obstacle.x,oz=p.z-obstacle.z,d=Math.hypot(ox,oz),min=enemy.radius+obstacle.r;
+     if(d<min){const nx=d>.001?ox/d:1,nz=d>.001?oz/d:0;p.x=obstacle.x+nx*min;p.z=obstacle.z+nz*min;}
+    }
+    p.y=heightAt(p.x,p.z);
+   }
    p.y=heightAt(p.x,p.z);enemy.mesh.rotation.y=Math.atan2(dx,dz);
    const walk=Math.sin(now*.011+enemy.phase);
    enemy.mesh.position.y+=Math.sin(now*.006+enemy.phase)*.0008;
