@@ -288,7 +288,7 @@ function makeGoblin(x,z,isBrute=false){
  if(isBrute)g.scale.setScalar(1.42);
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  scene.add(g);
- goblins.push({mesh:g,head,arms,legs,isBrute,radius:isBrute?.68:.48,xp:isBrute?75:25,damage:isBrute?18:7,attackRange:isBrute?2.05:1.55,attackDuration:isBrute?.78:.58,speed:isBrute?1.22:1.65+Math.random()*.35,phase:Math.random()*6,hp:isBrute?9:3,attackCooldown:isBrute?1.1+Math.random():.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5,path:[],pathTimer:0,pathTargetX:Infinity,pathTargetZ:Infinity});
+ goblins.push({mesh:g,head,arms,legs,isBrute,radius:isBrute?.68:.48,xp:isBrute?75:25,damage:isBrute?18:7,attackRange:isBrute?2.05:1.55,attackDuration:isBrute?.78:.58,speed:isBrute?1.22:1.65+Math.random()*.35,phase:Math.random()*6,hp:isBrute?9:3,attackCooldown:isBrute?1.1+Math.random():.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5,path:[],pathTimer:Math.random()*.8,pathTargetX:Infinity,pathTargetZ:Infinity});
 }
 let wave=1,xp=0,nextWaveTimer=-1;
 const waveEl=document.querySelector('#wave'),xpEl=document.querySelector('#xp'),messageEl=document.querySelector('#message');
@@ -434,44 +434,63 @@ function attack(){
 }
 document.addEventListener('mousedown',e=>{if(e.button===0)attack();});
 
-// Grid A* navigation for goblins.
-const NAV_CELL=1.5,NAV_COUNT=Math.ceil(size/NAV_CELL);
-function navBlocked(ix,iz,radius){
- const x=(ix+.5)*NAV_CELL-size/2,z=(iz+.5)*NAV_CELL-size/2;
- if(Math.abs(x)>size/2-2||Math.abs(z)>size/2-2)return true;
- for(const wall of campBarriers){
-  const vx=wall.x2-wall.x1,vz=wall.z2-wall.z1;
-  const t=THREE.MathUtils.clamp(((x-wall.x1)*vx+(z-wall.z1)*vz)/(vx*vx+vz*vz),0,1);
-  if(Math.hypot(x-wall.x1-vx*t,z-wall.z1-vz*t)<radius)return true;
+// Fast grid A* navigation. Static camp geometry is rasterized once, not checked per search node.
+const NAV_CELL=1.5,NAV_COUNT=Math.ceil(size/NAV_CELL),NAV_BLOCKED=new Uint8Array(NAV_COUNT*NAV_COUNT);
+function worldToNav(v){return THREE.MathUtils.clamp(Math.floor((v+size/2)/NAV_CELL),0,NAV_COUNT-1);}
+function navWorld(i){return (i+.5)*NAV_CELL-size/2;}
+function pointNearSegment(x,z,w,r){
+ const vx=w.x2-w.x1,vz=w.z2-w.z1;
+ const t=THREE.MathUtils.clamp(((x-w.x1)*vx+(z-w.z1)*vz)/(vx*vx+vz*vz),0,1);
+ return Math.hypot(x-w.x1-vx*t,z-w.z1-vz*t)<r;
+}
+for(let iz=0;iz<NAV_COUNT;iz++)for(let ix=0;ix<NAV_COUNT;ix++){
+ const x=navWorld(ix),z=navWorld(iz),id=iz*NAV_COUNT+ix;
+ let blocked=Math.abs(x)>size/2-2||Math.abs(z)>size/2-2;
+ if(!blocked)for(const wall of campBarriers)if(pointNearSegment(x,z,wall,.9)){blocked=true;break;}
+ if(!blocked)for(const o of campObstacles)if(Math.hypot(x-o.x,z-o.z)<o.r+.85){blocked=true;break;}
+ NAV_BLOCKED[id]=blocked?1:0;
+}
+function navBlocked(ix,iz){return NAV_BLOCKED[iz*NAV_COUNT+ix]!==0;}
+function nearestOpenCell(ix,iz){
+ if(!navBlocked(ix,iz))return {x:ix,z:iz};
+ for(let radius=1;radius<12;radius++){
+  for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){
+   if(Math.max(Math.abs(dx),Math.abs(dz))!==radius)continue;
+   const x=ix+dx,z=iz+dz;
+   if(x>=0&&z>=0&&x<NAV_COUNT&&z<NAV_COUNT&&!navBlocked(x,z))return {x,z};
+  }
  }
- if(!gateOpen&&Math.abs(x+35)<1&&Math.abs(z+18)<2.7)return true;
- for(const o of campObstacles)if(Math.hypot(x-o.x,z-o.z)<o.r+radius)return true;
- return false;
+ return null;
 }
 function findGoblinPath(sx,sz,tx,tz,radius){
- const cell=v=>THREE.MathUtils.clamp(Math.floor((v+size/2)/NAV_CELL),0,NAV_COUNT-1);
- const si=cell(sx),sj=cell(sz),ti=cell(tx),tj=cell(tz),start=sj*NAV_COUNT+si,goal=tj*NAV_COUNT+ti;
+ const si=worldToNav(sx),sj=worldToNav(sz),start=sj*NAV_COUNT+si;
+ const goalCell=nearestOpenCell(worldToNav(tx),worldToNav(tz));
+ if(!goalCell)return [];
+ const goal=goalCell.z*NAV_COUNT+goalCell.x;
  if(start===goal)return [];
+ // Allow an enemy already pressed against a wall to escape its current blocked cell.
  const total=NAV_COUNT*NAV_COUNT,g=new Float32Array(total),came=new Int32Array(total),closed=new Uint8Array(total),heap=[];
  g.fill(Infinity);came.fill(-1);g[start]=0;
- const h=id=>Math.hypot(id%NAV_COUNT-ti,((id/NAV_COUNT)|0)-tj);
+ const h=id=>Math.hypot(id%NAV_COUNT-goalCell.x,((id/NAV_COUNT)|0)-goalCell.z);
  function push(id,f){let i=heap.length;heap.push({id,f});while(i){const p=(i-1)>>1;if(heap[p].f<=f)break;heap[i]=heap[p];i=p;}heap[i]={id,f};}
  function pop(){const out=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].f<heap[c].f)c++;if(heap[c].f>=last.f)break;heap[i]=heap[c];i=c;}heap[i]=last;}return out;}
  push(start,h(start));let loops=0,reached=false;
- while(heap.length&&loops++<5000){
+ while(heap.length&&loops++<NAV_COUNT*NAV_COUNT){
   const id=pop().id;if(closed[id])continue;if(id===goal){reached=true;break;}closed[id]=1;
   const x=id%NAV_COUNT,z=(id/NAV_COUNT)|0;
   for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
    if(!dx&&!dz)continue;const nx=x+dx,nz=z+dz;
-   if(nx<0||nz<0||nx>=NAV_COUNT||nz>=NAV_COUNT||navBlocked(nx,nz,radius))continue;
-   if(dx&&dz&&(navBlocked(x+dx,z,radius)||navBlocked(x,z+dz,radius)))continue;
-   const next=nz*NAV_COUNT+nx,cost=g[id]+(dx&&dz?1.414:1);
+   if(nx<0||nz<0||nx>=NAV_COUNT||nz>=NAV_COUNT)continue;
+   const next=nz*NAV_COUNT+nx;
+   if(closed[next]||(next!==start&&navBlocked(nx,nz)))continue;
+   if(dx&&dz&&(navBlocked(x+dx,z)||navBlocked(x,z+dz)))continue;
+   const cost=g[id]+(dx&&dz?1.414:1);
    if(cost<g[next]){g[next]=cost;came[next]=id;push(next,cost+h(next));}
   }
  }
  if(!reached)return [];
  const path=[];let id=goal;
- while(id!==start&&id!==-1){path.push({x:((id%NAV_COUNT)+.5)*NAV_CELL-size/2,z:(((id/NAV_COUNT)|0)+.5)*NAV_CELL-size/2});id=came[id];}
+ while(id!==start&&id!==-1){path.push({x:navWorld(id%NAV_COUNT),z:navWorld((id/NAV_COUNT)|0)});id=came[id];}
  return path.reverse();
 }
 function animate(now){
@@ -543,13 +562,15 @@ function animate(now){
   for(const enemy of goblins){
    const p=enemy.mesh.position;const dx=camera.position.x-p.x,dz=camera.position.z-p.z;const dist=Math.hypot(dx,dz);
    enemy.pathTimer-=dt;
-   if(enemy.pathTimer<=0||Math.hypot(camera.position.x-enemy.pathTargetX,camera.position.z-enemy.pathTargetZ)>2.2){
+   if(enemy.pathTimer<=0||Math.hypot(camera.position.x-enemy.pathTargetX,camera.position.z-enemy.pathTargetZ)>3.5||(!enemy.path.length&&dist>enemy.attackRange+1)){
     enemy.path=findGoblinPath(p.x,p.z,camera.position.x,camera.position.z,enemy.radius+.25);
-    enemy.pathTimer=.65+Math.random()*.2;enemy.pathTargetX=camera.position.x;enemy.pathTargetZ=camera.position.z;
+    enemy.pathTimer=1.15+Math.random()*.45;enemy.pathTargetX=camera.position.x;enemy.pathTargetZ=camera.position.z;
    }
    let target=enemy.path.length?enemy.path[0]:{x:camera.position.x,z:camera.position.z};
    let mdx=target.x-p.x,mdz=target.z-p.z,md=Math.hypot(mdx,mdz);
    if(md<.75&&enemy.path.length){enemy.path.shift();target=enemy.path[0]||{x:camera.position.x,z:camera.position.z};mdx=target.x-p.x;mdz=target.z-p.z;md=Math.hypot(mdx,mdz);}
+   const gateDistance=Math.hypot(p.x+35,p.z+18);
+   if(gateDistance<4.2&&!gateOpen){gateOpen=true;gateTarget=1.35;}
    const moving=dist>1.3;
    if(moving&&md>.001){
     const step=Math.min(enemy.speed*dt,md);
@@ -561,9 +582,7 @@ function animate(now){
      const wx=wall.x1+vx*t,wz=wall.z1+vz*t,ox=p.x-wx,oz=p.z-wz,d=Math.hypot(ox,oz),min=enemy.radius+.24;
      if(d<min){const nx=d>.001?ox/d:1,nz=d>.001?oz/d:0;p.x=wx+nx*min;p.z=wz+nz*min;}
     }
-    if(!gateOpen&&Math.abs(p.z+18)<2.65&&Math.abs(p.x+35)<enemy.radius+.24){
-     p.x=-35+(p.x<-35?-(enemy.radius+.24):(enemy.radius+.24));
-    }
+    
     for(const obstacle of campObstacles){
      const ox=p.x-obstacle.x,oz=p.z-obstacle.z,d=Math.hypot(ox,oz),min=enemy.radius+obstacle.r;
      if(d<min){const nx=d>.001?ox/d:1,nz=d>.001?oz/d:0;p.x=obstacle.x+nx*min;p.z=obstacle.z+nz*min;}
