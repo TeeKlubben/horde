@@ -500,6 +500,9 @@ function animate(now){
    const px=wall.x1+vx*t,pz=wall.z1+vz*t,dx=camera.position.x-px,dz=camera.position.z-pz,d=Math.hypot(dx,dz);
    if(d<playerRadius){const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0;camera.position.x=px+nx*playerRadius;camera.position.z=pz+nz*playerRadius;}
   }
+  if(!gateOpen&&Math.abs(camera.position.z+18)<2.65&&Math.abs(camera.position.x+35)<playerRadius){
+   camera.position.x=-35+(camera.position.x<-35?-playerRadius:playerRadius);
+  }
   // Climb a tower ladder by walking forward along its rails.
   let activeLadder=null,climbProgress=0;
   for(const ladder of campClimbables){
@@ -557,6 +560,9 @@ function animate(now){
      const t=THREE.MathUtils.clamp(((p.x-wall.x1)*vx+(p.z-wall.z1)*vz)/(vx*vx+vz*vz),0,1);
      const wx=wall.x1+vx*t,wz=wall.z1+vz*t,ox=p.x-wx,oz=p.z-wz,d=Math.hypot(ox,oz),min=enemy.radius+.24;
      if(d<min){const nx=d>.001?ox/d:1,nz=d>.001?oz/d:0;p.x=wx+nx*min;p.z=wz+nz*min;}
+    }
+    if(!gateOpen&&Math.abs(p.z+18)<2.65&&Math.abs(p.x+35)<enemy.radius+.24){
+     p.x=-35+(p.x<-35?-(enemy.radius+.24):(enemy.radius+.24));
     }
     for(const obstacle of campObstacles){
      const ox=p.x-obstacle.x,oz=p.z-obstacle.z,d=Math.hypot(ox,oz),min=enemy.radius+obstacle.r;
