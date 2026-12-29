@@ -94,11 +94,11 @@ function buildMilitaryCamp(){
  palisade(campX-halfW,campZ-halfD,campX+halfW,campZ-halfD);
  palisade(campX+halfW,campZ-halfD,campX+halfW,campZ+halfD);
  palisade(campX+halfW,campZ+halfD,campX-halfW,campZ+halfD);
- palisade(campX-halfW,campZ+halfD,campX-halfW,campZ-halfD,.5,5.2);
+ palisade(campX-halfW,campZ+halfD,campX-halfW,campZ-halfD,halfD,5.2);
  // Two open wooden gate leaves, hinged at the entrance posts.
  const gateY=heightAt(campX-halfW,campZ+halfD);
  for(const side of [-1,1]){
-  const hingeX=campX-halfW+(side===-1?0:5.2);
+  const hingeX=campX+(side===-1?-2.6:2.6);
   const leaf=box(hingeX+(side===-1?1.35:-1.35),gateY+1.12,campZ+halfD,2.7,2.15,.22,wood);
   leaf.rotation.y=side===-1?-.48:.48;
   for(let k=0;k<4;k++)box(hingeX+(side===-1?1.35:-1.35),gateY+.25+k*.55,campZ+halfD-.13,.12,.12,.34,woodLight);
@@ -126,7 +126,7 @@ function buildMilitaryCamp(){
   box(x,deckY+.18,z-1.03,2.1,.12,.12,woodLight);
   box(x-.77,deckY+.18,z+1.03,.55,.12,.12,woodLight);
   box(x+.77,deckY+.18,z+1.03,.55,.12,.12,woodLight);
-  campObstacles.push({x,z,r:1.05});
+  campObstacles.push({x,z,r:.6});
   const roof=new THREE.Mesh(new THREE.ConeGeometry(1.75,1.55,4),wood);
   roof.position.set(x,deckY+2.05,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);
   // A leaning ladder with two rails and evenly spaced rungs.
