@@ -17,3 +17,14 @@
 .skill-cost{display:block;margin-top:5px;font-size:11px;color:#d8bd73}
 .skill-footer{font-size:12px;color:#d9d0b7}
 #skill-close{padding:9px 13px;border:1px solid #93845a;background:#594b30;color:#f4e9c9;cursor:pointer;font-size:11px;letter-spacing:1px}
+
+#merchant-panel{position:fixed;z-index:7;inset:0;display:none;align-items:center;justify-content:center;background:#10180dcc;pointer-events:auto}
+#merchant-panel.visible{display:flex}
+.merchant-window{width:min(440px,92vw);padding:26px;background:linear-gradient(145deg,#34452f,#1a291d);border:2px solid #9a8050;box-shadow:0 12px 50px #000b;color:#f1e8cd;text-align:center}
+.merchant-title{font-size:21px;font-weight:bold;letter-spacing:3px}
+.merchant-window p{color:#d5d0b8;line-height:1.5}
+.merchant-weapons{margin:18px 0;padding:13px;border:1px solid #776846;color:#e5d39e;letter-spacing:1px;font-size:12px}
+#merchant-balance{margin:12px;font-weight:bold;color:#e9c66c}
+#merchant-buy,#merchant-close{display:block;width:100%;margin-top:10px;padding:13px;border:1px solid #aa945f;background:#806334;color:#fff0ce;font-weight:bold;letter-spacing:1px;cursor:pointer}
+#merchant-buy:disabled{opacity:.45;cursor:not-allowed}
+#merchant-close{background:#3d4937}
