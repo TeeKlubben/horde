@@ -589,7 +589,7 @@ function animate(now){
     }
     p.y=heightAt(p.x,p.z);
    }
-   p.y=heightAt(p.x,p.z);enemy.mesh.rotation.y=Math.atan2(dx,dz);
+   p.y=heightAt(p.x,p.z);if(moving&&md>.001)enemy.mesh.rotation.y=Math.atan2(mdx,mdz);
    const walk=Math.sin(now*.011+enemy.phase);
    enemy.mesh.position.y+=Math.sin(now*.006+enemy.phase)*.0008;
    enemy.attackCooldown-=dt;
