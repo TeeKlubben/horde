@@ -45,6 +45,126 @@ for(let i=0;i<38;i++){
  stone.position.set(x,heightAt(x,z)+.15,z);stone.scale.y=.55;stone.rotation.set(Math.random(),Math.random(),Math.random());stone.castShadow=true;scene.add(stone);
 }
 
+// A small wooden military outpost built into the uneven terrain.
+function buildMilitaryCamp(){
+ const wood=new THREE.MeshStandardMaterial({color:0x68472b,roughness:1,flatShading:true});
+ const woodLight=new THREE.MeshStandardMaterial({color:0x91663b,roughness:1,flatShading:true});
+ const rope=new THREE.MeshStandardMaterial({color:0x493622,roughness:1});
+ const canvasA=new THREE.MeshStandardMaterial({color:0x9b865d,roughness:1,side:THREE.DoubleSide,flatShading:true});
+ const canvasB=new THREE.MeshStandardMaterial({color:0x77734e,roughness:1,side:THREE.DoubleSide,flatShading:true});
+ const dark=new THREE.MeshStandardMaterial({color:0x30271d,roughness:1,side:THREE.DoubleSide});
+ const campX=-22,campZ=-18,halfW=13,halfD=11;
+ const postRadius=.17,wallHeight=2.65,spacing=.72;
+ function box(x,y,z,sx,sy,sz,mat){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+ }
+ function stake(x,z){
+  const y=heightAt(x,z);
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(postRadius*.72,postRadius,wallHeight-.22,5),wood);
+  shaft.position.set(x,y+(wallHeight-.22)/2,z);shaft.castShadow=true;scene.add(shaft);
+  const point=new THREE.Mesh(new THREE.ConeGeometry(postRadius, .48,5),woodLight);
+  point.position.set(x,y+wallHeight-.22+.12,z);point.castShadow=true;scene.add(point);
+ }
+ function palisade(x1,z1,x2,z2,gapCenter=null,gapWidth=0){
+  const length=Math.hypot(x2-x1,z2-z1),steps=Math.ceil(length/spacing);
+  for(let i=0;i<=steps;i++){
+   const t=i/steps,x=THREE.MathUtils.lerp(x1,x2,t),z=THREE.MathUtils.lerp(z1,z2,t);
+   if(gapCenter!==null&&Math.abs(t*length-gapCenter)<gapWidth/2)continue;
+   stake(x,z);
+  }
+  const midX=(x1+x2)/2,midZ=(z1+z2)/2,y=heightAt(midX,midZ);
+  const railLen=length-(gapWidth||0);
+  if(gapWidth===0){
+   const rail=box(midX,y+1.05,midZ,railLen,.16,.18,woodLight);
+   rail.rotation.y=Math.atan2(x2-x1,z2-z1);
+   const rail2=box(midX,y+1.95,midZ,railLen,.14,.16,wood);
+   rail2.rotation.y=Math.atan2(x2-x1,z2-z1);
+  }else{
+   const gateW=gapWidth/2;
+   for(const side of [-1,1]){
+    const cx=midX+(x2-x1)/length*(gapCenter+side*(gapWidth/4));
+    const cz=midZ+(z2-z1)/length*(gapCenter+side*(gapWidth/4));
+    const rail=box(cx,y+1.05,cz,gateW,.16,.18,woodLight);rail.rotation.y=Math.atan2(x2-x1,z2-z1);
+    const rail2=box(cx,y+1.95,cz,gateW,.14,.16,wood);rail2.rotation.y=Math.atan2(x2-x1,z2-z1);
+   }
+  }
+ }
+ // Four-sided palisade, with a broad entrance in the front wall.
+ palisade(campX-halfW,campZ-halfD,campX+halfW,campZ-halfD);
+ palisade(campX+halfW,campZ-halfD,campX+halfW,campZ+halfD);
+ palisade(campX+halfW,campZ+halfD,campX-halfW,campZ+halfD);
+ palisade(campX-halfW,campZ+halfD,campX-halfW,campZ-halfD,.5,5.2);
+ // Watchtowers at the back corners, with raised decks, roofs and visible ladders.
+ function tower(x,z){
+  const base=heightAt(x,z),deckY=base+3.15;
+  for(const dx of [-.85,.85])for(const dz of [-.85,.85]){
+   const post=new THREE.Mesh(new THREE.CylinderGeometry(.13,.18,3.2,5),wood);
+   post.position.set(x+dx,base+1.6,z+dz);post.castShadow=true;scene.add(post);
+  }
+  const deck=box(x,deckY,z,2.25,.24,2.25,woodLight);
+  for(let i=0;i<5;i++){
+   const rail=box(x-1.03+i*.515,deckY+.62,z-1.03,.09,1.05,.09,wood);
+   const rail2=box(x-1.03+i*.515,deckY+.62,z+1.03,.09,1.05,.09,wood);
+   const sideRail=box(x-1.03,deckY+.62,z-1.03+i*.515,.09,1.05,.09,wood);
+   const sideRail2=box(x+1.03,deckY+.62,z-1.03+i*.515,.09,1.05,.09,wood);
+  }
+  box(x,deckY+.18,z-1.03,2.1,.12,.12,woodLight);
+  box(x,deckY+.18,z+1.03,2.1,.12,.12,woodLight);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(1.75,1.55,4),wood);
+  roof.position.set(x,deckY+2.05,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);
+  // A leaning ladder with two rails and evenly spaced rungs.
+  const ladder=new THREE.Group();ladder.position.set(x,base,z+1.35);ladder.rotation.x=-.28;scene.add(ladder);
+  for(const side of [-1,1]){
+   const rail=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,3.55,5),woodLight);
+   rail.position.set(side*.48,1.65,0);ladder.add(rail);
+  }
+  for(let i=0;i<10;i++){
+   const rung=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.92,5),wood);
+   rung.rotation.z=Math.PI/2;rung.position.set(0,.22+i*.34,0);ladder.add(rung);
+  }
+  ladder.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ }
+ tower(campX-halfW+1.7,campZ-halfD+1.7);
+ tower(campX+halfW-1.7,campZ-halfD+1.7);
+ // Canvas tents: low-poly conical covers, dark entrances and ridge poles.
+ function tent(x,z,radius,height,material,rotation=0){
+  const y=heightAt(x,z);
+  const body=new THREE.Mesh(new THREE.ConeGeometry(radius,height,5,1,true),material);
+  body.position.set(x,y+height/2,z);body.rotation.y=rotation;body.castShadow=true;body.receiveShadow=true;scene.add(body);
+  const opening=new THREE.Mesh(new THREE.ConeGeometry(radius*.3,height*.48,3,1,true),dark);
+  opening.position.set(x,y+height*.24,z+radius*.78);opening.rotation.y=Math.PI;scene.add(opening);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,height+.25,5),wood);
+  pole.position.set(x,y+(height+.25)/2,z);pole.castShadow=true;scene.add(pole);
+  const guylineMat=rope;
+  for(const side of [-1,1]){
+   const lineGeo=new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(x,y+height*.72,z),
+    new THREE.Vector3(x+side*radius*1.35,y+.08,z+radius*.45)
+   ]);
+   const line=new THREE.Line(lineGeo,guylineMat);scene.add(line);
+  }
+ }
+ tent(campX-5,campZ-2,2.15,3.1,canvasA,.2);
+ tent(campX+4.5,campZ-2.8,2.0,2.85,canvasB,-.35);
+ tent(campX+1,campZ+5.2,1.65,2.45,canvasA,.7);
+ // Supply crates and a simple central fire ring make the outpost feel occupied.
+ const crateMat=new THREE.MeshStandardMaterial({color:0x76502f,roughness:1,flatShading:true});
+ for(const [x,z] of [[campX-7,campZ+5],[campX+7,campZ+5],[campX+7,campZ-5]]){
+  const crate=box(x,heightAt(x,z)+.42,z,.9,.82,.9,crateMat);
+  for(let i=-1;i<=1;i++)box(x+i*.25,heightAt(x,z)+.44,z+.46,.055,.76,.035,woodLight);
+ }
+ const fireX=campX-1,fireZ=campZ+1,fireY=heightAt(fireX,fireZ);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.8,.16,5,9),stoneMat);
+ ring.rotation.x=Math.PI/2;ring.position.set(fireX,fireY+.13,fireZ);scene.add(ring);
+ const logs=box(fireX,fireY+.25,fireZ,.95,.12,.16,wood);logs.rotation.y=.7;
+ const logs2=box(fireX,fireY+.27,fireZ,.95,.12,.16,wood);logs2.rotation.y=-.7;
+ const flame=new THREE.Mesh(new THREE.ConeGeometry(.28,.85,5),new THREE.MeshBasicMaterial({color:0xff9a32}));
+ flame.position.set(fireX,fireY+.72,fireZ);scene.add(flame);
+ const fireLight=new THREE.PointLight(0xff9a48,1.5,9);fireLight.position.set(fireX,fireY+1,fireZ);scene.add(fireLight);
+}
+buildMilitaryCamp();
+
 // Fully articulated low-poly goblins with walking and attack animations.
 const goblins=[];
 function makeGoblin(x,z,isBrute=false){
