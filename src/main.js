@@ -288,7 +288,7 @@ function makeGoblin(x,z,isBrute=false){
  if(isBrute)g.scale.setScalar(1.42);
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  scene.add(g);
- goblins.push({mesh:g,head,arms,legs,isBrute,radius:isBrute?.68:.48,xp:isBrute?75:25,damage:isBrute?18:7,attackRange:isBrute?2.05:1.55,attackDuration:isBrute?.78:.58,speed:isBrute?1.22:1.65+Math.random()*.35,phase:Math.random()*6,hp:isBrute?9:3,attackCooldown:isBrute?1.1+Math.random():.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5});
+ goblins.push({mesh:g,head,arms,legs,isBrute,radius:isBrute?.68:.48,xp:isBrute?75:25,damage:isBrute?18:7,attackRange:isBrute?2.05:1.55,attackDuration:isBrute?.78:.58,speed:isBrute?1.22:1.65+Math.random()*.35,phase:Math.random()*6,hp:isBrute?9:3,attackCooldown:isBrute?1.1+Math.random():.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5,path:[],pathTimer:0,pathTargetX:Infinity,pathTargetZ:Infinity});
 }
 let wave=1,xp=0,nextWaveTimer=-1;
 const waveEl=document.querySelector('#wave'),xpEl=document.querySelector('#xp'),messageEl=document.querySelector('#message');
@@ -479,6 +479,7 @@ function animate(now){
  if(started&&document.pointerLockElement===renderer.domElement){
   arms.visible=true;
   attackCooldown=Math.max(0,attackCooldown-dt);
+  for(const gate of campGates)gate.pivot.rotation.y=THREE.MathUtils.lerp(gate.pivot.rotation.y,gate.side*gateTarget,Math.min(1,dt*4));
   if(attackTime>0){attackTime=Math.max(0,attackTime-dt);const t=1-attackTime/.30,arc=Math.sin(t*Math.PI);weaponArm.rotation.x=-arc*.82;weaponArm.rotation.z=attackDirection*arc*.62;weaponArm.rotation.y=attackDirection*arc*.34;}
   else{weaponArm.rotation.x=THREE.MathUtils.lerp(weaponArm.rotation.x,0,Math.min(1,dt*13));weaponArm.rotation.z=THREE.MathUtils.lerp(weaponArm.rotation.z,0,Math.min(1,dt*13));weaponArm.rotation.y=THREE.MathUtils.lerp(weaponArm.rotation.y,0,Math.min(1,dt*13));}
   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
@@ -524,15 +525,23 @@ function animate(now){
   damageCooldown-=dt;
   for(const enemy of goblins){
    const p=enemy.mesh.position;const dx=camera.position.x-p.x,dz=camera.position.z-p.z;const dist=Math.hypot(dx,dz);
+   enemy.pathTimer-=dt;
+   if(enemy.pathTimer<=0||Math.hypot(camera.position.x-enemy.pathTargetX,camera.position.z-enemy.pathTargetZ)>2.2){
+    enemy.path=findGoblinPath(p.x,p.z,camera.position.x,camera.position.z,enemy.radius+.25);
+    enemy.pathTimer=.65+Math.random()*.2;enemy.pathTargetX=camera.position.x;enemy.pathTargetZ=camera.position.z;
+   }
+   let target=enemy.path.length?enemy.path[0]:{x:camera.position.x,z:camera.position.z};
+   let mdx=target.x-p.x,mdz=target.z-p.z,md=Math.hypot(mdx,mdz);
+   if(md<.75&&enemy.path.length){enemy.path.shift();target=enemy.path[0]||{x:camera.position.x,z:camera.position.z};mdx=target.x-p.x;mdz=target.z-p.z;md=Math.hypot(mdx,mdz);}
    const moving=dist>1.3;
-   if(moving){
-    const oldGX=p.x,oldGZ=p.z;
-    p.x+=dx/dist*enemy.speed*dt;p.z+=dz/dist*enemy.speed*dt;
-    // Goblins collide with palisade segments instead of walking through them.
+   if(moving&&md>.001){
+    const step=Math.min(enemy.speed*dt,md);
+    p.x+=mdx/md*step;p.z+=mdz/md*step;
+    // Final physical separation prevents tunnelling through camp walls.
     for(const wall of campBarriers){
      const vx=wall.x2-wall.x1,vz=wall.z2-wall.z1;
      const t=THREE.MathUtils.clamp(((p.x-wall.x1)*vx+(p.z-wall.z1)*vz)/(vx*vx+vz*vz),0,1);
-     const wx=wall.x1+vx*t,wz=wall.z1+vz*t,ox=p.x-wx,oz=p.z-wz,d=Math.hypot(ox,oz),min=enemy.radius+.2;
+     const wx=wall.x1+vx*t,wz=wall.z1+vz*t,ox=p.x-wx,oz=p.z-wz,d=Math.hypot(ox,oz),min=enemy.radius+.24;
      if(d<min){const nx=d>.001?ox/d:1,nz=d>.001?oz/d:0;p.x=wx+nx*min;p.z=wz+nz*min;}
     }
     for(const obstacle of campObstacles){
