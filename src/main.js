@@ -320,6 +320,29 @@ function spawnWave(){
 const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;
 let yaw=0,pitch=0;const velocity=new THREE.Vector3();let jumpHeight=0,jumpVelocity=0,standingCrate=null;
 const intro=document.querySelector('#intro'),cross=document.querySelector('#crosshair');
+let slayUnlocked=false,skillPanelOpen=false;
+const skillPanel=document.createElement('div');
+skillPanel.id='skill-panel';
+skillPanel.innerHTML=`<div class="skill-window"><div class="skill-heading"><span>ДРЕВО ТАЛАНТОВ</span><span class="skill-key">B</span></div><div class="skill-branch"><div class="skill-node unlocked" id="skill-root">БОЕЦ</div><div class="skill-connector"></div><button id="slay-node" class="skill-node">SLAY <span class="skill-cost">50 XP</span><small>Один взмах меча поражает всех врагов в зоне удара.</small></button></div><div class="skill-footer"><span id="skill-points">ОПЫТ: 0 XP</span><button id="skill-close">ЗАКРЫТЬ [B]</button></div></div>`;
+document.querySelector('#app').append(skillPanel);
+const slayButton=skillPanel.querySelector('#slay-node');
+function updateSkillPanel(){
+ skillPanel.querySelector('#skill-points').textContent='ОПЫТ: '+xp+' XP';
+ slayButton.disabled=slayUnlocked||xp<50;
+ slayButton.classList.toggle('purchased',slayUnlocked);
+ slayButton.innerHTML=slayUnlocked?'SLAY <span class="skill-cost">ИЗУЧЕНО</span><small>Один взмах поражает всех врагов в зоне удара.</small>':'SLAY <span class="skill-cost">50 XP</span><small>Один взмах меча поражает всех врагов в зоне удара.</small>';
+}
+function toggleSkillPanel(force){
+ skillPanelOpen=force??!skillPanelOpen;
+ skillPanel.classList.toggle('visible',skillPanelOpen);
+ if(skillPanelOpen){document.exitPointerLock?.();updateSkillPanel();}
+ else if(started)renderer.domElement.requestPointerLock?.();
+}
+skillPanel.querySelector('#skill-close').addEventListener('click',()=>toggleSkillPanel(false));
+slayButton.addEventListener('click',()=>{
+ if(!slayUnlocked&&xp>=50){xp-=50;slayUnlocked=true;updateProgressHud();updateSkillPanel();sound(620,.22,'triangle',.04,180);}
+});
+
 
 // First-person arms and sword, attached to the camera so they follow the view.
 const arms = new THREE.Group();
@@ -397,11 +420,12 @@ function goblinGrowl(angry=false){
 }
 function lock(){renderer.domElement.requestPointerLock?.();}
 startBtn.addEventListener('click',()=>{started=true;audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();intro.style.display='none';lock();});
-document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===renderer.domElement;cross.style.display=locked?'block':'none';if(started&&!locked){intro.style.display='flex';startBtn.textContent='ПРОДОЛЖИТЬ';}});
+document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===renderer.domElement;cross.style.display=locked?'block':'none';if(started&&!locked&&!skillPanelOpen){intro.style.display='flex';startBtn.textContent='ПРОДОЛЖИТЬ';}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0022;pitch-=e.movementY*.0018;pitch=Math.max(-1.35,Math.min(1.35,pitch));});
 document.addEventListener('keydown',e=>{
  keys[e.code]=true;
  if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+ if(e.code==='KeyB'&&!e.repeat&&started){e.preventDefault();toggleSkillPanel();return;}
  if(e.code==='KeyE'&&started&&document.pointerLockElement===renderer.domElement&&Math.hypot(camera.position.x+35,camera.position.z+18)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}
 });
 document.addEventListener('keyup',e=>keys[e.code]=false);
@@ -409,24 +433,26 @@ function attack(){
  if(!started||document.pointerLockElement!==renderer.domElement||attackCooldown>0)return;
  attackCooldown=.48;attackTime=.30;attackDirection=attackVariant++%2===0?1:-1;sound(190,.16,'sawtooth',.025,-115);
  const forward=new THREE.Vector3();camera.getWorldDirection(forward);
- let target=null,best=3.1;
+ const targets=[];
  for(const enemy of goblins){
   const aim=new THREE.Vector3(enemy.mesh.position.x,camera.position.y-.45,enemy.mesh.position.z);
-  const to=aim.sub(camera.position);const distance=to.length();
-  if(distance>best)continue;
+  const to=aim.sub(camera.position),distance=to.length();
+  if(distance>3.1)continue;
   to.normalize();
-  if(forward.dot(to)>.78){target=enemy;best=distance;}
+  if(forward.dot(to)>.78)targets.push({enemy,distance});
  }
- if(target){
+ targets.sort((a,b)=>a.distance-b.distance);
+ const hitTargets=slayUnlocked?targets:targets.slice(0,1);
+ for(const {enemy} of hitTargets){
   sound(115,.11,'square',.055,-45);
-  target.hp-=1;
-  spawnBlood(target);
-  const away=new THREE.Vector3(target.mesh.position.x-camera.position.x,0,target.mesh.position.z-camera.position.z).normalize();
-  target.mesh.position.addScaledVector(away,.42);
-  if(target.hp<=0){
-   scene.remove(target.mesh);
-   goblins.splice(goblins.indexOf(target),1);
-   xp+=target.xp;
+  enemy.hp-=1;
+  spawnBlood(enemy);
+  const away=new THREE.Vector3(enemy.mesh.position.x-camera.position.x,0,enemy.mesh.position.z-camera.position.z).normalize();
+  enemy.mesh.position.addScaledVector(away,.42);
+  if(enemy.hp<=0){
+   scene.remove(enemy.mesh);
+   goblins.splice(goblins.indexOf(enemy),1);
+   xp+=enemy.xp;
    updateProgressHud();
    sound(520,.10,'triangle',.025,180);
   }
