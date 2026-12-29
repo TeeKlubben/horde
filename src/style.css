@@ -1,1 +1,19 @@
 *{box-sizing:border-box}html,body,#app{margin:0;width:100%;height:100%;overflow:hidden;background:#18251b;color:#f0ead8;font-family:Arial,sans-serif}canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}#hud{position:fixed;z-index:2;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:22px 26px;pointer-events:none;text-shadow:0 2px 5px #000}.brand{font-weight:900;letter-spacing:5px;font-size:19px}.brand span{font-size:10px;letter-spacing:2px;color:#c5b88e;margin-left:8px}.stats{display:flex;gap:24px;font-size:12px;letter-spacing:1px}#intro{position:fixed;z-index:5;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(ellipse,#17251bd9,#0b120eeF);text-align:center}#intro h1{font-size:clamp(54px,10vw,100px);letter-spacing:14px;margin:0 0 16px}#intro p{color:#d2cfbf;margin:5px}#start{margin:28px 0 18px;padding:14px 42px;border:1px solid #b7a56c;background:#9a7840;color:#fff4d5;font-weight:bold;letter-spacing:3px;cursor:pointer}#start:hover{background:#b18b4c}#intro small{color:#aaa68f;font-size:11px}#crosshair{display:none;position:fixed;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none}#message{position:fixed;z-index:3;bottom:32px;left:0;right:0;text-align:center;color:#fff0c8;text-shadow:0 2px 5px #000;pointer-events:none}#hurt{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:#9d1717;transition:opacity .15s}button{font:inherit}@media(max-width:600px){.stats{gap:10px;font-size:10px}#hud{padding:14px}.brand{font-size:15px}}
+#skill-panel{position:fixed;z-index:6;inset:0;display:none;align-items:center;justify-content:center;background:#10180dcc;pointer-events:auto}
+#skill-panel.visible{display:flex}
+.skill-window{width:min(560px,92vw);padding:26px;background:linear-gradient(145deg,#293b2b,#17241b);border:2px solid #8e8159;box-shadow:0 12px 50px #000b;color:#f1e8cd}
+.skill-heading,.skill-footer{display:flex;justify-content:space-between;align-items:center;letter-spacing:2px;font-weight:bold}
+.skill-heading{font-size:19px;border-bottom:1px solid #756b4b;padding-bottom:15px}
+.skill-key{font-size:12px;color:#c6b98c}
+.skill-branch{display:flex;flex-direction:column;align-items:center;padding:30px 0}
+.skill-node{width:230px;min-height:76px;padding:13px;border:1px solid #9a8b5e;background:#394b35;color:#f4e9c9;text-align:center;font-weight:bold;letter-spacing:2px}
+.skill-node small{display:block;margin-top:8px;font-size:11px;line-height:1.4;letter-spacing:0;color:#d4d0b8;font-weight:normal}
+.skill-node:disabled{opacity:.55;cursor:not-allowed}
+.skill-node:not(:disabled){cursor:pointer}
+.skill-node:not(:disabled):hover{background:#526541}
+.skill-node.purchased{border-color:#d6bd70;background:#665a32}
+.skill-node.unlocked{width:150px;min-height:48px;padding:12px;background:#596849}
+.skill-connector{height:28px;width:2px;background:#9a8b5e}
+.skill-cost{display:block;margin-top:5px;font-size:11px;color:#d8bd73}
+.skill-footer{font-size:12px;color:#d9d0b7}
+#skill-close{padding:9px 13px;border:1px solid #93845a;background:#594b30;color:#f4e9c9;cursor:pointer;font-size:11px;letter-spacing:1px}
