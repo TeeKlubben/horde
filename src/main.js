@@ -24,8 +24,9 @@ function riverDepth(x,z){
  const t=THREE.MathUtils.clamp((5.2-d)/2.1,0,1);
  return .62*t*t*(3-2*t);
 }
-function heightAt(x,z){return Math.sin(x*.16)*.48+Math.cos(z*.19)*.38+Math.sin((x+z)*.11)*.25-riverDepth(x,z);}
-const size=150, segments=120, verts=[], indices=[];
+function baseHeightAt(x,z){return Math.sin(x*.16)*.48+Math.cos(z*.19)*.38+Math.sin((x+z)*.11)*.25;}
+function heightAt(x,z){return baseHeightAt(x,z)-riverDepth(x,z);}
+const size=150, segments=300, verts=[], indices=[];
 for(let iz=0;iz<=segments;iz++) for(let ix=0;ix<=segments;ix++){
  const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
  verts.push(x,heightAt(x,z),z);
@@ -53,15 +54,17 @@ for(let i=0;i<850;i++){
    const x=-size/2+i/segments*size,center=riverCenterZ(x);
    const wobble=Math.sin(x*.31)*.12+Math.sin(x*.73)*.055;
    const left=center+innerOffset+wobble,right=center+outerOffset+wobble;
-   positions.push(x,heightAt(x,left)+.12,left,x,heightAt(x,right)+.12,right);
+   const surfaceY=material===waterMat?baseHeightAt(x,left)-.22:heightAt(x,left)+.025;
+   const surfaceY2=material===waterMat?baseHeightAt(x,right)-.22:heightAt(x,right)+.025;
+   positions.push(x,surfaceY,left,x,surfaceY2,right);
    if(i<segments){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,c,b,b,c,d);}
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,material);mesh.receiveShadow=true;scene.add(mesh);return mesh;
  }
  const bankMat=new THREE.MeshStandardMaterial({color:0x8c8054,roughness:1,flatShading:true});
- const waterMat=new THREE.MeshStandardMaterial({color:0x397d83,roughness:.27,metalness:.08,flatShading:true});
- const waterHighlight=new THREE.MeshStandardMaterial({color:0x75aaa0,roughness:.32,transparent:true,opacity:.48});
+ const waterMat=new THREE.MeshStandardMaterial({color:0x287f91,roughness:.22,metalness:.12,flatShading:true,side:THREE.DoubleSide});
+ const waterHighlight=new THREE.MeshStandardMaterial({color:0x9bd8d0,roughness:.28,transparent:true,opacity:.72,side:THREE.DoubleSide});
  makeRiverStrip(-5.1,-3.0,bankMat);
  makeRiverStrip(3.0,5.1,bankMat);
  makeRiverStrip(-2.95,2.95,waterMat);
@@ -69,7 +72,7 @@ for(let i=0;i<850;i++){
  for(let i=0;i<24;i++){
   const x=-size/2+8+i*5.7,center=riverCenterZ(x),z=center+(Math.random()-.5)*3.8;
   const streak=new THREE.Mesh(new THREE.BoxGeometry(1.1+Math.random()*1.8,.018,.055),waterHighlight);
-  streak.position.set(x,heightAt(x,z)+.15,z);streak.rotation.y=(Math.random()-.5)*.16;scene.add(streak);
+  streak.position.set(x,baseHeightAt(x,z)-.16,z);streak.rotation.y=(Math.random()-.5)*.16;scene.add(streak);
  }
 
 const stoneMat=new THREE.MeshStandardMaterial({color:0x77796a,roughness:1,flatShading:true});
