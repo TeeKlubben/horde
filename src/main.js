@@ -18,14 +18,14 @@ scene.add(new THREE.HemisphereLight(0xdcebdc, 0x536044, 1.8));
 const sun = new THREE.DirectionalLight(0xffedc9, 2.2);
 sun.position.set(-18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
 
-function riverCenterZ(x){return 14+10*Math.sin(x*.04)+3*Math.sin(x*.11);}
+function riverCenterZ(x){return -8+5*Math.sin(x*.04)+2*Math.sin(x*.11);}
 function riverDepth(x,z){
  const d=Math.abs(z-riverCenterZ(x));
  const t=THREE.MathUtils.clamp((5.2-d)/2.1,0,1);
  return .62*t*t*(3-2*t);
 }
 function heightAt(x,z){return Math.sin(x*.16)*.48+Math.cos(z*.19)*.38+Math.sin((x+z)*.11)*.25-riverDepth(x,z);}
-const size=150, segments=58, verts=[], indices=[];
+const size=150, segments=120, verts=[], indices=[];
 for(let iz=0;iz<=segments;iz++) for(let ix=0;ix<=segments;ix++){
  const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
  verts.push(x,heightAt(x,z),z);
@@ -53,7 +53,7 @@ for(let i=0;i<850;i++){
    const x=-size/2+i/segments*size,center=riverCenterZ(x);
    const wobble=Math.sin(x*.31)*.12+Math.sin(x*.73)*.055;
    const left=center+innerOffset+wobble,right=center+outerOffset+wobble;
-   positions.push(x,heightAt(x,left)+.025,left,x,heightAt(x,right)+.025,right);
+   positions.push(x,heightAt(x,left)+.12,left,x,heightAt(x,right)+.12,right);
    if(i<segments){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,c,b,b,c,d);}
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();
@@ -69,7 +69,7 @@ for(let i=0;i<850;i++){
  for(let i=0;i<24;i++){
   const x=-size/2+8+i*5.7,center=riverCenterZ(x),z=center+(Math.random()-.5)*3.8;
   const streak=new THREE.Mesh(new THREE.BoxGeometry(1.1+Math.random()*1.8,.018,.055),waterHighlight);
-  streak.position.set(x,heightAt(x,z)+.055,z);streak.rotation.y=(Math.random()-.5)*.16;scene.add(streak);
+  streak.position.set(x,heightAt(x,z)+.15,z);streak.rotation.y=(Math.random()-.5)*.16;scene.add(streak);
  }
 
 const stoneMat=new THREE.MeshStandardMaterial({color:0x77796a,roughness:1,flatShading:true});
