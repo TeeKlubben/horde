@@ -584,6 +584,8 @@ function spawnWave(){
 }
 
 const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;
+function updateHealthHud(){const pct=Math.max(0,Math.min(100,health));document.querySelector('#health-fill').style.width=pct+'%';document.querySelector('#health-value').textContent=Math.ceil(pct);document.querySelector('#health-fill').style.filter=pct<25?'saturate(1.5) brightness(1.2)':'';}
+updateHealthHud();
 const touchMode=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 let mobileLookPointer=null,mobileLookLast=null,mobileMovePointer=null,mobileSprint=false;const mobileMove={x:0,y:0};
 let yaw=0,pitch=0;const velocity=new THREE.Vector3();let jumpHeight=0,jumpVelocity=0,standingCrate=null;
@@ -1020,7 +1022,7 @@ function animate(now){
   for(let i=enemyArrowProjectiles.length-1;i>=0;i--){
    const shot=enemyArrowProjectiles[i];shot.mesh.position.addScaledVector(shot.velocity,dt);shot.life-=dt;
    if(shot.mesh.position.distanceTo(new THREE.Vector3(camera.position.x,camera.position.y-.45,camera.position.z))<.72){
-    if(damageCooldown<=0){health=Math.max(0,health-shot.damage);damageCooldown=.65;sound(115,.12,'square',.035,-50);document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);document.querySelector('#health').textContent='ЗДОРОВЬЕ: '+health;}
+    if(damageCooldown<=0){health=Math.max(0,health-shot.damage);damageCooldown=.65;sound(115,.12,'square',.035,-50);document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);updateHealthHud();}
     shot.life=0;
    }
    if(shot.life<=0){scene.remove(shot.mesh);shot.mesh.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});enemyArrowProjectiles.splice(i,1);}
