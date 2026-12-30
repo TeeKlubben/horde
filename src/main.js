@@ -99,67 +99,45 @@ groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(groundColors,3))
 const groundCanvas=document.createElement('canvas');
  groundCanvas.width=1024;groundCanvas.height=1024;
  const groundCtx=groundCanvas.getContext('2d');
- // Tileable multi-scale turf noise: broad irregular patches plus fine grass grain.
+ // Seamless painterly meadow texture: broad blended color clouds, no pixel speckles.
  const texSize=1024, imageData=groundCtx.createImageData(texSize,texSize), pixels=imageData.data;
- const periods=[4,8,16,32,64,128], weights=[.30,.24,.18,.14,.09,.05];
+ const periods=[3,5,9,17,33,65], weights=[.34,.25,.18,.12,.075,.035];
  const noise=periods.map(p=>{const values=new Float32Array(p*p);for(let i=0;i<values.length;i++)values[i]=Math.random();return {p,values};});
  const smooth=t=>t*t*(3-2*t);
  function tileNoise(nx,ny,layer){
-  const p=layer.p, gx=nx*p,gy=ny*p,x0=Math.floor(gx),y0=Math.floor(gy),fx=smooth(gx-x0),fy=smooth(gy-y0);
+  const p=layer.p,gx=nx*p,gy=ny*p,x0=Math.floor(gx),y0=Math.floor(gy),fx=smooth(gx-x0),fy=smooth(gy-y0);
   const ix=x0%p,iy=y0%p,ix1=(ix+1)%p,iy1=(iy+1)%p,v=layer.values;
-  const a=THREE.MathUtils.lerp(v[iy*p+ix],v[iy*p+ix1],fx);
-  const b=THREE.MathUtils.lerp(v[iy1*p+ix],v[iy1*p+ix1],fx);
-  return THREE.MathUtils.lerp(a,b,fy);
+  const top=THREE.MathUtils.lerp(v[iy*p+ix],v[iy*p+ix1],fx);
+  const bottom=THREE.MathUtils.lerp(v[iy1*p+ix],v[iy1*p+ix1],fx);
+  return THREE.MathUtils.lerp(top,bottom,fy);
  }
+ const dark=[43,67,34],green=[68,91,39],olive=[103,105,49],earth=[91,77,43];
  for(let y=0;y<texSize;y++)for(let x=0;x<texSize;x++){
   const nx=x/texSize,ny=y/texSize;let n=0;
   for(let k=0;k<noise.length;k++)n+=tileNoise(nx,ny,noise[k])*weights[k];
-  const micro=(Math.random()-.5)*9, variation=(n-.5)*48+micro, i=(y*texSize+x)*4;
-  pixels[i]=Math.max(0,Math.min(255,57+variation*.88));
-  pixels[i+1]=Math.max(0,Math.min(255,79+variation));
-  pixels[i+2]=Math.max(0,Math.min(255,35+variation*.62));
-  pixels[i+3]=255;
+  const broad=tileNoise(nx,ny,noise[0])*.72+tileNoise(nx,ny,noise[1])*.28;
+  const detail=tileNoise(nx,ny,noise[3])-.5;
+  const t=Math.max(0,Math.min(1,(n-.27)*2.25));
+  const soil=Math.max(0,Math.min(1,(.43-broad)*2.6));
+  const blend=(a,b,k)=>a+(b-a)*k;
+  let c=dark.map((v,i)=>blend(v,green[i],t));
+  const warm=soil*(.18+Math.max(0,detail)*.24);
+  c=c.map((v,i)=>blend(v,earth[i],warm));
+  const light=Math.max(0,Math.min(1,(broad-.66)*1.6))*.22;
+  c=c.map((v,i)=>blend(v,olive[i],light));
+  const grain=(Math.random()-.5)*2.2;
+  const p=(y*texSize+x)*4;
+  pixels[p]=Math.max(0,Math.min(255,c[0]+grain));
+  pixels[p+1]=Math.max(0,Math.min(255,c[1]+grain));
+  pixels[p+2]=Math.max(0,Math.min(255,c[2]+grain));
+  pixels[p+3]=255;
  }
  groundCtx.putImageData(imageData,0,0);
- // Broad painterly patches: irregular clumps of warm and cool greens.
- const patchColors=['#314c27','#405d2d','#58733a','#718746','#8b9850','#a0a05a','#665c35'];
- for(let i=0;i<1750;i++){
-  const x=Math.random()*texSize,y=Math.random()*texSize;
-  const rx=5+Math.random()*28,ry=3+Math.random()*17;
-  groundCtx.save();groundCtx.translate(x,y);groundCtx.rotate(Math.random()*Math.PI);
-  groundCtx.globalAlpha=.10+Math.random()*.20;
-  groundCtx.fillStyle=patchColors[(Math.random()*patchColors.length)|0];
-  groundCtx.beginPath();groundCtx.ellipse(0,0,rx,ry,0,0,Math.PI*2);groundCtx.fill();
-  groundCtx.restore();
- }
- // Short hand-painted grass strokes grouped in loose tufts, not evenly sprinkled pixels.
- const fibers=['#a4a45e','#929d53','#7f9148','#6c813d','#536d30','#405b2a','#314b25'];
- for(let cluster=0;cluster<520;cluster++){
-  const cx=Math.random()*texSize,cy=Math.random()*texSize;
-  const amount=35+Math.floor(Math.random()*95);
-  for(let j=0;j<amount;j++){
-   const x=cx+(Math.random()-.5)*48,y=cy+(Math.random()-.5)*34;
-   const angle=(Math.random()-.5)*1.45-Math.PI*.22,len=1.5+Math.random()*6.5;
-   groundCtx.globalAlpha=.22+Math.random()*.38;
-   groundCtx.strokeStyle=fibers[(Math.random()*fibers.length)|0];
-   groundCtx.lineWidth=.45+Math.random()*1.0;
-   groundCtx.beginPath();groundCtx.moveTo(x,y);
-   groundCtx.quadraticCurveTo(x+Math.cos(angle)*len*.45-1,y+Math.sin(angle)*len*.45-1,x+Math.cos(angle)*len,y+Math.sin(angle)*len);
-   groundCtx.stroke();
-  }
- }
- // Small exposed-soil flecks and pale dry-grass tufts add readable color contrast.
- for(let i=0;i<6800;i++){
-  const x=Math.random()*texSize,y=Math.random()*texSize;
-  groundCtx.globalAlpha=.12+Math.random()*.22;
-  groundCtx.fillStyle=Math.random()>.58?'#a6a064':'#493f2a';
-  groundCtx.beginPath();groundCtx.ellipse(x,y,.7+Math.random()*2.2,.45+Math.random()*1.3,Math.random()*Math.PI,0,Math.PI*2);groundCtx.fill();
- }
  groundCtx.globalAlpha=1;
  const groundTexture=new THREE.CanvasTexture(groundCanvas);
  groundTexture.colorSpace=THREE.SRGBColorSpace;
  groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;
- groundTexture.repeat.set(6,6);
+ groundTexture.repeat.set(3.2,3.2);
  groundTexture.magFilter=THREE.LinearFilter;
  groundTexture.minFilter=THREE.LinearMipmapLinearFilter;
  groundTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),isMobileDevice?2:8);
