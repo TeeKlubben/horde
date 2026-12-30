@@ -2,21 +2,23 @@ import * as THREE from 'three';
 import './style.css';
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bb4a0);
-scene.fog = new THREE.Fog(0x9bb4a0, 24, 95);
+scene.background = new THREE.Color(0x8e9b80);
+scene.fog = new THREE.Fog(0x8e9b80, 17, 76);
 
-const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 180);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 180);
 camera.position.set(0, 1.7, 8);
-const renderer = new THREE.WebGLRenderer({ antialias: false });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 0.72));
 renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.BasicShadowMap;
 document.querySelector('#app').prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdcebdc, 0x536044, 1.8));
-const sun = new THREE.DirectionalLight(0xffedc9, 2.2);
-sun.position.set(-18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xc9d7bd, 0x39402d, 1.35));
+const sun = new THREE.DirectionalLight(0xffd69a, 2.55);
+sun.position.set(-18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(768,768); sun.shadow.bias = -0.00035; scene.add(sun);
 
 function riverCenterZ(x){return -8+5*Math.sin(x*.04)+2*Math.sin(x*.11);}
 function riverDepth(x,z){
@@ -35,8 +37,15 @@ for(let iz=0;iz<segments;iz++) for(let ix=0;ix<segments;ix++){
  const a=iz*(segments+1)+ix,b=a+1,c=a+segments+1,d=c+1;
  indices.push(a,c,b,b,c,d);
 }
-const groundGeo=new THREE.BufferGeometry();groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();
-const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0x567b43,roughness:1,flatShading:true}));ground.receiveShadow=true;scene.add(ground);
+const groundGeo=new THREE.BufferGeometry();groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+const groundColors=[];
+for(let iz=0;iz<=segments;iz++)for(let ix=0;ix<=segments;ix++){
+ const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
+ const shade=.82+.10*Math.sin(x*.31)*Math.cos(z*.27)+.07*Math.sin((x-z)*.73);
+ groundColors.push(shade,shade,shade);
+}
+groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(groundColors,3));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();
+const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0x567b43,vertexColors:true,roughness:1,flatShading:true}));ground.receiveShadow=true;scene.add(ground);
 
 // scattered grass tufts and stones give the field scale without heavy assets
 const tuftGeo=new THREE.ConeGeometry(.07,.42,3);
