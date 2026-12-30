@@ -459,9 +459,21 @@ function makeForearm(side,parent=arms){
  const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.132,.17,.12,8),leatherMat);
  cuff.position.set(side*.44,-.37,-.99);cuff.rotation.z=side*.28;parent.add(cuff);
  const hand=new THREE.Mesh(new THREE.BoxGeometry(.19,.22,.19),skinMat);
- hand.position.set(side*.42,-.25,-1.07);hand.rotation.z=side*.12;parent.add(hand);
- for(let i=0;i<4;i++){const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.035,.105,3,5),skinMat);finger.position.set(side*.42+(i-1.5)*.045,-.36,-1.13);finger.rotation.x=-.25;parent.add(finger);}
- const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.04,.11,3,5),skinMat);thumb.position.set(side*.29,-.27,-1.08);thumb.rotation.z=side*.9;parent.add(thumb);
+ if(side===1){
+  hand.position.set(.48,-.39,-.96);hand.scale.set(.92,.78,.72);hand.rotation.set(-.12,.08,-.08);
+  parent.add(hand);
+  for(let i=0;i<4;i++){
+   const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.031,.085,3,5),skinMat);
+   finger.position.set(.48+(i-1.5)*.047,-.445,-1.015);
+   finger.rotation.set(-.18,0,(i-1.5)*-.10);parent.add(finger);
+  }
+  const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.035,.105,3,5),skinMat);
+  thumb.position.set(.375,-.37,-.995);thumb.rotation.set(-.25,0,-.8);parent.add(thumb);
+ }else{
+  hand.position.set(-.42,-.25,-1.07);hand.rotation.z=-.12;parent.add(hand);
+  for(let i=0;i<4;i++){const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.035,.105,3,5),skinMat);finger.position.set(-.42+(i-1.5)*.045,-.36,-1.13);finger.rotation.x=-.25;parent.add(finger);}
+  const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.04,.11,3,5),skinMat);thumb.position.set(-.29,-.27,-1.08);thumb.rotation.z=-.9;parent.add(thumb);
+ }
 }
 makeForearm(-1);makeForearm(1,weaponArm);
 
@@ -492,8 +504,14 @@ for(let i=0;i<6;i++){const a=i*Math.PI/3;weaponPart(weapons.mace,new THREE.ConeG
 weaponPart(weapons.knife,new THREE.CylinderGeometry(.035,.045,.22,7),leatherMat,[0,-.02,0]);
 weaponPart(weapons.knife,new THREE.BoxGeometry(.045,.42,.025),steelMat,[0,.29,0]);
 weaponPart(weapons.knife,new THREE.ConeGeometry(.035,.13,4),steelMat,[0,.56,0]);
-const bowCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-.25,0),new THREE.Vector3(-.2,.05,0),new THREE.Vector3(-.24,.42,0),new THREE.Vector3(0,.78,0),new THREE.Vector3(.24,.42,0),new THREE.Vector3(.2,.05,0),new THREE.Vector3(0,-.25,0)]);
-weaponPart(weapons.bow,new THREE.TubeGeometry(bowCurve,18,.045,5,false),new THREE.MeshStandardMaterial({color:0x79502d,roughness:1}),[0,0,0]);
+const bowCurve=new THREE.CatmullRomCurve3([
+ new THREE.Vector3(0,-.25,0),new THREE.Vector3(-.12,-.12,0),
+ new THREE.Vector3(-.23,.12,0),new THREE.Vector3(-.27,.39,0),
+ new THREE.Vector3(-.18,.64,0),new THREE.Vector3(0,.78,0)
+]);
+weaponPart(weapons.bow,new THREE.TubeGeometry(bowCurve,24,.038,5,false),new THREE.MeshStandardMaterial({color:0x79502d,roughness:1}),[0,0,0]);
+const bowGrip=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,.22,7),leatherMat);
+bowGrip.position.set(-.205,.39,.005);weapons.bow.add(bowGrip);
 const bowStringGeometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-.25,.01),new THREE.Vector3(0,.265,.01),new THREE.Vector3(0,.78,.01)]);
 const bowString=new THREE.Line(bowStringGeometry,new THREE.LineBasicMaterial({color:0xd9c69a}));
 weapons.bow.add(bowString);
@@ -591,7 +609,7 @@ function attack(){
   return;
  }
  const weaponStats={sword:{cooldown:.48,damage:1,range:3.1,cone:.78},mace:{cooldown:.78,damage:3,range:3.2,cone:.72},knife:{cooldown:.25,damage:1,range:2.45,cone:.86},bow:{cooldown:.72,damage:2,range:18,cone:.97},greatsword:{cooldown:.72,damage:2,range:3.8,cone:.66}}[currentWeapon];
- attackCooldown=weaponStats.cooldown;attackTime=.30;attackDirection=attackVariant++%2===0?1:-1;sound(190,.16,'sawtooth',.025,-115);
+ attackCooldown=weaponStats.cooldown;attackTime=.30;attackDirection=1;attackVariant++;sound(190,.16,'sawtooth',.025,-115);
  const forward=new THREE.Vector3();camera.getWorldDirection(forward);
  const targets=[];
  for(const enemy of goblins){
@@ -704,7 +722,7 @@ function animate(now){
    if(wasDrawing>0&&bowDrawTime===0){drawnArrow.visible=false;bowString.geometry.setFromPoints([new THREE.Vector3(0,-.25,.01),new THREE.Vector3(0,.265,.01),new THREE.Vector3(0,.78,.01)]);fireArrow();}
    weaponArm.rotation.x=THREE.MathUtils.lerp(weaponArm.rotation.x,-.08,Math.min(1,dt*12));
    weaponArm.rotation.z=THREE.MathUtils.lerp(weaponArm.rotation.z,.10,Math.min(1,dt*12));
-  }else if(attackTime>0&&currentWeapon!=='bow'){attackTime=Math.max(0,attackTime-dt);const t=1-attackTime/.30,arc=Math.sin(t*Math.PI);weaponArm.rotation.x=-arc*.82;weaponArm.rotation.z=attackDirection*arc*.62;weaponArm.rotation.y=attackDirection*arc*.34;}
+  }else if(attackTime>0&&currentWeapon!=='bow'){attackTime=Math.max(0,attackTime-dt);const t=1-attackTime/.30,arc=Math.sin(t*Math.PI);weaponArm.rotation.x=-arc*.92;weaponArm.rotation.z=arc*.12;weaponArm.rotation.y=-arc*.08;}
   else{weaponArm.rotation.x=THREE.MathUtils.lerp(weaponArm.rotation.x,0,Math.min(1,dt*13));weaponArm.rotation.z=THREE.MathUtils.lerp(weaponArm.rotation.z,0,Math.min(1,dt*13));weaponArm.rotation.y=THREE.MathUtils.lerp(weaponArm.rotation.y,0,Math.min(1,dt*13));}
   for(let i=arrowProjectiles.length-1;i>=0;i--){
    const shot=arrowProjectiles[i];shot.mesh.position.addScaledVector(shot.velocity,dt);shot.life-=dt;
