@@ -996,6 +996,7 @@ function attachNetworkConnection(conn,hostSide){
    shopPanel.querySelector('#merchant-balance').textContent='ЗОЛОТО: '+gold;merchantBuy.disabled=gold<30;updateProgressHud();sound(740,.24,'triangle',.05,260);
   }
   if(!hostSide&&packet.type==='purchase-denied'){merchantBuy.disabled=gold<30;shopPanel.querySelector('.merchant-weapons').textContent='НЕ ХВАТАЕТ ЗОЛОТА';}
+  if(!hostSide&&packet.type==='gameover'){health=0;updateHealthHud();setNetworkStatus('СЕССИЯ ЗАВЕРШЕНА');if(networkInfo)networkInfo.textContent='СЕССИЯ ЗАВЕРШЕНА';}
   if(!hostSide&&packet.type==='damage'){
    health=Math.max(0,health-(Number(packet.amount)||0));updateHealthHud();sound(115,.12,'square',.035,-50);
    document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);
@@ -1425,7 +1426,7 @@ function animate(now){
    }
   }
   }
-  if(health===0){started=false;document.exitPointerLock?.();intro.style.display='flex';intro.querySelector('h1').textContent='ТЫ ПАЛ';intro.querySelectorAll('p')[0].textContent='Гоблины оказались сильнее.';startBtn.textContent='ЗАНОВО';startBtn.onclick=()=>location.reload();}
+  if(health===0){if(networkActive&&networkHost)networkSend({type:'gameover'});started=false;document.exitPointerLock?.();intro.style.display='flex';intro.querySelector('h1').textContent='ТЫ ПАЛ';intro.querySelectorAll('p')[0].textContent='Гоблины оказались сильнее.';startBtn.textContent='ЗАНОВО';startBtn.onclick=()=>location.reload();}
  }
  if(networkActive){
   networkSendTimer-=dt;
