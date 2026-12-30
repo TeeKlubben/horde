@@ -1014,7 +1014,7 @@ function attachNetworkConnection(conn,hostSide){
    shopPanel.querySelector('#merchant-balance').textContent='ЗОЛОТО: '+gold;merchantBuy.disabled=gold<30;updateProgressHud();sound(740,.24,'triangle',.05,260);
   }
   if(!hostSide&&packet.type==='purchase-denied'){merchantBuy.disabled=gold<30;shopPanel.querySelector('.merchant-weapons').textContent='НЕ ХВАТАЕТ ЗОЛОТА';}
-  if(!hostSide&&packet.type==='gameover'){health=0;updateHealthHud();setNetworkStatus('СЕССИЯ ЗАВЕРШЕНА');if(networkInfo)networkInfo.textContent='СЕССИЯ ЗАВЕРШЕНА';}
+  if(!hostSide&&packet.type==='gameover'){health=0;playerDowned=true;started=false;updateHealthHud();setNetworkStatus('СЕССИЯ ЗАВЕРШЕНА');if(networkInfo)networkInfo.textContent='СЕССИЯ ЗАВЕРШЕНА';document.exitPointerLock?.();intro.style.display='flex';intro.querySelector('h1').textContent='ОТРЯД УНИЧТОЖЕН';intro.querySelectorAll('p')[0].textContent='Оба игрока пали.';startBtn.textContent='ЗАНОВО';startBtn.onclick=()=>location.reload();}
   if(!hostSide&&packet.type==='damage'&&!playerDowned){
    health=Math.max(0,health-(Number(packet.amount)||0));updateHealthHud();sound(115,.12,'square',.035,-50);
    document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);
@@ -1075,10 +1075,11 @@ function createOnlineRoom(){
  if(networkPeer)networkPeer.destroy();
  const code='HORDE-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('');
  networkHost=true;networkActive=false;setNetworkStatus('Создаю комнату…');
- networkPeer=new window.Peer(code,{host:'0.peerjs.com',port:443,secure:true,debug:2,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
+ networkPeer=new window.Peer(code,{host:'0.peerjs.com',port:443,secure:true,debug:2,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'turn:freestun.net:3478',username:'free',credential:'free'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}});
  networkPeer.on('open',id=>{roomCodeInput.value=id;setNetworkStatus('Комната готова. Отправь другу код: '+id);if(networkInfo){networkInfo.innerHTML='КОМНАТА: <strong>'+id+'</strong> <button id="copy-room-code">КОПИРОВАТЬ</button>';networkInfo.querySelector('#copy-room-code').addEventListener('click',()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(id).then(()=>setNetworkStatus('Код комнаты скопирован.')).catch(()=>setNetworkStatus('Скопируй код вручную: '+id));else setNetworkStatus('Скопируй код вручную: '+id);});}beginGame();});
  networkPeer.on('connection',conn=>{
   if(networkConnection?.open){conn.close();return;}
+  setNetworkStatus('Друг найден. Устанавливаю игровой канал…');
   attachNetworkConnection(conn,true);
  });
  networkPeer.on('disconnected',()=>setNetworkStatus('Потеряна связь с сервером комнат.'));
@@ -1090,10 +1091,10 @@ function joinOnlineRoom(){
  if(!/^HORDE-[A-Z0-9]{8}$/.test(code)){setNetworkStatus('Введи код комнаты целиком.');return;}
  if(networkPeer)networkPeer.destroy();
  networkHost=false;networkActive=false;setNetworkStatus('Подключаюсь к '+code+'…');
- networkPeer=new window.Peer(undefined,{host:'0.peerjs.com',port:443,secure:true,debug:2,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
- let joinFinished=false;
- const joinTimer=setTimeout(()=>{if(!joinFinished)setNetworkStatus('Сервер найден, но связь с комнатой не установилась за 20 секунд. Проверьте интернет/VPN и создайте новую комнату.');},20000);
- networkPeer.on('open',()=>{setNetworkStatus('Сервер доступен. Ищу комнату '+code+'…');const conn=networkPeer.connect(code,{reliable:true,serialization:'json'});conn.on('open',()=>{joinFinished=true;clearTimeout(joinTimer);});conn.on('error',error=>{joinFinished=true;clearTimeout(joinTimer);setNetworkStatus('Ошибка игрового соединения: '+(error.message||error));});attachNetworkConnection(conn,false);});
+ networkPeer=new window.Peer(undefined,{host:'0.peerjs.com',port:443,secure:true,debug:2,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'turn:freestun.net:3478',username:'free',credential:'free'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}});
+ let joinFinished=false,peerReady=false;
+ const joinTimer=setTimeout(()=>{if(!joinFinished)setNetworkStatus(peerReady?'Сервер комнат доступен, но игровой канал не открылся за 20 секунд. Возможно, сеть телефона блокирует WebRTC. Попробуйте другую сеть или отключите VPN.':'Не удалось подключиться к серверу комнат за 20 секунд. Проверьте интернет или VPN.');},20000);
+ networkPeer.on('open',()=>{peerReady=true;setNetworkStatus('Сервер доступен. Ищу комнату '+code+'…');const conn=networkPeer.connect(code,{reliable:true,serialization:'json'});conn.on('open',()=>{joinFinished=true;clearTimeout(joinTimer);});conn.on('error',error=>{joinFinished=true;clearTimeout(joinTimer);setNetworkStatus('Ошибка игрового соединения: '+(error.message||error));});attachNetworkConnection(conn,false);});
  networkPeer.on('disconnected',()=>setNetworkStatus('Потеряна связь с сервером комнат. Перезагрузи страницу.'));
  networkPeer.on('error',error=>{joinFinished=true;clearTimeout(joinTimer);setNetworkStatus('Ошибка сервера комнат ('+(error.type||'network')+'): '+(error.message||error));});
 }
