@@ -753,8 +753,8 @@ function goblinFootstep(){
  gain.gain.setValueAtTime(.045,t);gain.gain.exponentialRampToValueAtTime(.001,t+length);
  source.connect(filter);filter.connect(gain);gain.connect(audioContext.destination);source.start(t);source.stop(t+length);
 }
-function lock(){renderer.domElement.requestPointerLock?.();}
-startBtn.addEventListener('click',()=>{started=true;audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();intro.style.display='none';lock();});
+function lock(){if(!touchMode)renderer.domElement.requestPointerLock?.();}
+startBtn.addEventListener('click',()=>{started=true;audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();intro.style.display='none';lock();if(touchMode)mobileControls.style.display='block';});
 document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===renderer.domElement;cross.style.display=(locked||touchMode&&started)?'block':'none';if(touchMode)return;if(started&&locked){intro.style.display='none';}else if(started&&!merchantShopOpen&&!skillPanelOpen){intro.style.display='flex';startBtn.textContent='ПРОДОЛЖИТЬ';}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0022;pitch-=e.movementY*.0018;pitch=Math.max(-1.35,Math.min(1.35,pitch));});
 document.addEventListener('keydown',e=>{
