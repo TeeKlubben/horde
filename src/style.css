@@ -61,3 +61,7 @@
 #network-info:empty{display:none}
 #network-info button{margin-left:8px;padding:5px 8px;border:1px solid #b9a36b;background:#6c5835;color:#fff0c8;font-size:10px;font-weight:bold;cursor:pointer}
 @media(max-width:700px){#network-info{top:68px;font-size:9px;padding:6px 8px}}
+
+#revive-prompt{display:none;position:fixed;z-index:30;left:50%;bottom:22%;transform:translateX(-50%);padding:13px 20px;border:2px solid #e8d39a;border-radius:6px;background:#563b24ef;color:#fff0c8;font-size:14px;font-weight:900;letter-spacing:1px;box-shadow:0 4px 18px #0009;cursor:pointer;touch-action:manipulation}
+#revive-prompt:active{transform:translateX(-50%) scale(.96);background:#76532f}
+@media(max-width:700px){#revive-prompt{bottom:28%;font-size:12px;padding:12px 16px}}
