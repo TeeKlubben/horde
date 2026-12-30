@@ -957,6 +957,7 @@ const networkStatus=document.querySelector('#network-status');
 const networkInfo=document.querySelector('#network-info');
 const roomCodeInput=document.querySelector('#room-code');
 const revivePrompt=document.createElement('button');revivePrompt.id='revive-prompt';revivePrompt.textContent='ВОЗРОДИТЬ СОЮЗНИКА';document.body.append(revivePrompt);
+const downedNotice=document.createElement('div');downedNotice.id='downed-notice';downedNotice.textContent='ТЫ ПОВЕРЖЕН — ЖДИ ПОМОЩИ';document.body.append(downedNotice);
 function tryRevive(){
  if(!networkActive||!remotePlayerTarget)return;
  const distance=Math.hypot(camera.position.x-remotePlayerTarget.position.x,camera.position.z-remotePlayerTarget.position.z);
@@ -1477,6 +1478,7 @@ function animate(now){
   const near=Math.hypot(camera.position.x-remotePlayerTarget.position.x,camera.position.z-remotePlayerTarget.position.z)<3.6;
   revivePrompt.style.display=allyDown&&near&&!playerDowned?'block':'none';
  }else revivePrompt.style.display='none';
+ downedNotice.style.display=started&&playerDowned?'block':'none';
  if(networkActive&&!networkHost){
   for(const enemy of goblins){if(enemy.netTarget){enemy.mesh.position.lerp(enemy.netTarget,Math.min(1,dt*14));enemy.mesh.rotation.y=THREE.MathUtils.lerp(enemy.mesh.rotation.y,enemy.netYaw||0,Math.min(1,dt*12));}}
  }
