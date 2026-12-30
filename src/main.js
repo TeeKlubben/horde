@@ -522,7 +522,9 @@ function spawnWave(){
  sound(220,.22,'triangle',.035,110);
 }
 
-const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;\nconst touchMode=('ontouchstart' in window)||navigator.maxTouchPoints>0;\nlet mobileLookPointer=null,mobileLookLast=null,mobileMovePointer=null,mobileSprint=false;const mobileMove={x:0,y:0};
+const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;
+const touchMode=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+let mobileLookPointer=null,mobileLookLast=null,mobileMovePointer=null,mobileSprint=false;const mobileMove={x:0,y:0};
 let yaw=0,pitch=0;const velocity=new THREE.Vector3();let jumpHeight=0,jumpVelocity=0,standingCrate=null;
 const intro=document.querySelector('#intro'),cross=document.querySelector('#crosshair');
 let slayUnlocked=false,skillPanelOpen=false;
@@ -621,7 +623,8 @@ function taperedLimb(a,b,rA,rB,material,parent=arms){
    capsuleBetween([-.36,-.335,-1.02],[-.34,-.405,-.91],.034,skinMat,parent);
   }
  }
-// Only the weapon arm is shown in first person; hide the empty left arm.\n makeForearm(1,weaponArm);
+// Only the weapon arm is shown in first person; hide the empty left arm.
+ makeForearm(1,weaponArm);
 
 // Sword: leather grip, crossguard and a tapered steel blade.
 const sword = new THREE.Group();
@@ -822,7 +825,24 @@ function attack(){
   }
  }
 }
-document.addEventListener('mousedown',e=>{if(e.button===0)attack();});\n\n// Touch controls: left virtual stick, right-side drag camera, and large action buttons.\nconst mobileControls=document.createElement('div');mobileControls.id='mobile-controls';\nmobileControls.innerHTML='<div id="mobile-stick"><div id="mobile-knob"></div></div><div id="mobile-actions"><button data-action="attack">УДАР</button><button data-action="jump">ПРЫЖОК</button><button data-action="sprint">БЕГ</button><button data-action="interact">E</button><button data-action="skills">ТАЛАНТЫ</button></div>';\ndocument.querySelector('#app').append(mobileControls);\nif(touchMode){mobileControls.style.display='none';document.querySelector('#intro small').textContent='Левый стик — движение · Правая часть экрана — обзор · Кнопки — действия';}\nconst stick=mobileControls.querySelector('#mobile-stick'),knob=mobileControls.querySelector('#mobile-knob');\nfunction updateStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),scale=len>max?max/len:1;mobileMove.x=dx*scale/max;mobileMove.y=dy*scale/max;knob.style.transform='translate('+mobileMove.x*max+'px,'+mobileMove.y*max+'px)';}\nstick.addEventListener('pointerdown',e=>{e.preventDefault();mobileMovePointer=e.pointerId;stick.setPointerCapture(e.pointerId);updateStick(e);});\nstick.addEventListener('pointermove',e=>{if(e.pointerId===mobileMovePointer)updateStick(e);});\nfunction resetStick(e){if(e.pointerId!==mobileMovePointer)return;mobileMovePointer=null;mobileMove.x=mobileMove.y=0;knob.style.transform='translate(0,0)';}\nstick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);\nrenderer.domElement.addEventListener('pointerdown',e=>{if(!touchMode||!started||e.pointerType!=='touch'||e.clientX<innerWidth*.42)return;mobileLookPointer=e.pointerId;mobileLookLast={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);});\nrenderer.domElement.addEventListener('pointermove',e=>{if(!touchMode||e.pointerId!==mobileLookPointer||!mobileLookLast)return;const dx=e.clientX-mobileLookLast.x,dy=e.clientY-mobileLookLast.y;mobileLookLast={x:e.clientX,y:e.clientY};yaw-=dx*.004;pitch-=dy*.003;pitch=Math.max(-1.35,Math.min(1.35,pitch));});\nfunction stopLook(e){if(e.pointerId===mobileLookPointer){mobileLookPointer=null;mobileLookLast=null;}}\nrenderer.domElement.addEventListener('pointerup',stopLook);renderer.domElement.addEventListener('pointercancel',stopLook);\nmobileControls.querySelectorAll('button').forEach(btn=>{btn.addEventListener('pointerdown',e=>{e.preventDefault();if(btn.dataset.action==='jump'&&started)keys.Space=true;});btn.addEventListener('pointerup',()=>{if(btn.dataset.action==='jump')keys.Space=false;});btn.addEventListener('pointercancel',()=>{if(btn.dataset.action==='jump')keys.Space=false;});btn.addEventListener('click',()=>{if(!started)return;const action=btn.dataset.action;if(action==='attack')attack();if(action==='sprint'){mobileSprint=!mobileSprint;btn.classList.toggle('active',mobileSprint);}if(action==='interact'){if(Math.hypot(camera.position.x-merchantPosition.x,camera.position.z-merchantPosition.z)<4)openMerchant();else if(Math.hypot(camera.position.x-35,camera.position.z+30)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}}if(action==='skills')toggleSkillPanel();});});
+document.addEventListener('mousedown',e=>{if(e.button===0)attack();});
+
+// Touch controls: left virtual stick, right-side drag camera, and large action buttons.
+const mobileControls=document.createElement('div');mobileControls.id='mobile-controls';
+mobileControls.innerHTML='<div id="mobile-stick"><div id="mobile-knob"></div></div><div id="mobile-actions"><button data-action="attack">УДАР</button><button data-action="jump">ПРЫЖОК</button><button data-action="sprint">БЕГ</button><button data-action="interact">E</button><button data-action="skills">ТАЛАНТЫ</button></div>';
+document.querySelector('#app').append(mobileControls);
+if(touchMode){mobileControls.style.display='none';document.querySelector('#intro small').textContent='Левый стик — движение · Правая часть экрана — обзор · Кнопки — действия';}
+const stick=mobileControls.querySelector('#mobile-stick'),knob=mobileControls.querySelector('#mobile-knob');
+function updateStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),scale=len>max?max/len:1;mobileMove.x=dx*scale/max;mobileMove.y=dy*scale/max;knob.style.transform='translate('+mobileMove.x*max+'px,'+mobileMove.y*max+'px)';}
+stick.addEventListener('pointerdown',e=>{e.preventDefault();mobileMovePointer=e.pointerId;stick.setPointerCapture(e.pointerId);updateStick(e);});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===mobileMovePointer)updateStick(e);});
+function resetStick(e){if(e.pointerId!==mobileMovePointer)return;mobileMovePointer=null;mobileMove.x=mobileMove.y=0;knob.style.transform='translate(0,0)';}
+stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+renderer.domElement.addEventListener('pointerdown',e=>{if(!touchMode||!started||e.pointerType!=='touch'||e.clientX<innerWidth*.42)return;mobileLookPointer=e.pointerId;mobileLookLast={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);});
+renderer.domElement.addEventListener('pointermove',e=>{if(!touchMode||e.pointerId!==mobileLookPointer||!mobileLookLast)return;const dx=e.clientX-mobileLookLast.x,dy=e.clientY-mobileLookLast.y;mobileLookLast={x:e.clientX,y:e.clientY};yaw-=dx*.004;pitch-=dy*.003;pitch=Math.max(-1.35,Math.min(1.35,pitch));});
+function stopLook(e){if(e.pointerId===mobileLookPointer){mobileLookPointer=null;mobileLookLast=null;}}
+renderer.domElement.addEventListener('pointerup',stopLook);renderer.domElement.addEventListener('pointercancel',stopLook);
+mobileControls.querySelectorAll('button').forEach(btn=>{btn.addEventListener('pointerdown',e=>{e.preventDefault();if(btn.dataset.action==='jump'&&started)keys.Space=true;});btn.addEventListener('pointerup',()=>{if(btn.dataset.action==='jump')keys.Space=false;});btn.addEventListener('pointercancel',()=>{if(btn.dataset.action==='jump')keys.Space=false;});btn.addEventListener('click',()=>{if(!started)return;const action=btn.dataset.action;if(action==='attack')attack();if(action==='sprint'){mobileSprint=!mobileSprint;btn.classList.toggle('active',mobileSprint);}if(action==='interact'){if(Math.hypot(camera.position.x-merchantPosition.x,camera.position.z-merchantPosition.z)<4)openMerchant();else if(Math.hypot(camera.position.x-35,camera.position.z+30)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}}if(action==='skills')toggleSkillPanel();});});
 
 // Fast grid A* navigation. Static camp geometry is rasterized once, not checked per search node.
 const NAV_CELL=1.5,NAV_COUNT=Math.ceil(size/NAV_CELL),NAV_BLOCKED=new Uint8Array(NAV_COUNT*NAV_COUNT);
@@ -939,7 +959,8 @@ function animate(now){
   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
   const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
   const move=new THREE.Vector3();
-  if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);\n   if(touchMode){move.addScaledVector(forward,-mobileMove.y);move.addScaledVector(right,mobileMove.x);}
+  if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
+   if(touchMode){move.addScaledVector(forward,-mobileMove.y);move.addScaledVector(right,mobileMove.x);}
   if(move.lengthSq())move.normalize();
   const crouching=!!keys.ControlLeft||!!keys.ControlRight;
   const sprinting=!!keys.ShiftLeft||!!keys.ShiftRight||mobileSprint;
