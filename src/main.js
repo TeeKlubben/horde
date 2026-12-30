@@ -100,37 +100,51 @@ for(let iz=0;iz<=segments;iz++)for(let ix=0;ix<=segments;ix++){
 }
 groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(groundColors,3));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();
 const groundCanvas=document.createElement('canvas');
- // Match canvas and pixel buffer dimensions exactly: no transparent remainder tiles.
- const texSize=384;
+ // One continuous, non-repeating meadow texture across the whole terrain.
+ const texSize=1024;
  groundCanvas.width=groundCanvas.height=texSize;
  const groundCtx=groundCanvas.getContext('2d');
- // Chunky, low-noise retro meadow palette. Deliberately quantized, like hand-painted old-game ground art.
  const imageData=groundCtx.createImageData(texSize,texSize),pixels=imageData.data;
- const periods=[3,6,12,24],noise=periods.map(p=>{const values=new Float32Array(p*p);for(let i=0;i<values.length;i++)values[i]=Math.random();return {p,values};});
- const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
- function tileNoise(nx,ny,layer){
-  const p=layer.p,gx=nx*p,gy=ny*p,x0=Math.floor(gx),y0=Math.floor(gy),fx=smooth(gx-x0),fy=smooth(gy-y0);
-  const ix=((x0%p)+p)%p,iy=((y0%p)+p)%p,ix1=(ix+1)%p,iy1=(iy+1)%p,v=layer.values;
-  const top=THREE.MathUtils.lerp(v[iy*p+ix],v[iy*p+ix1],fx);
-  const bottom=THREE.MathUtils.lerp(v[iy1*p+ix],v[iy1*p+ix1],fx);
-  return THREE.MathUtils.lerp(top,bottom,fy);
+ // Non-periodic value-noise grids avoid the obvious square repeat pattern.
+ function makeNoiseGrid(cells){
+  const values=new Float32Array((cells+1)*(cells+1));
+  for(let i=0;i<values.length;i++)values[i]=Math.random();
+  return {cells,values};
  }
- const palette=[[39,65,35],[48,77,39],[59,86,42],[72,91,45],[87,94,49],[101,94,51],[91,79,46]];
+ const grids=[makeNoiseGrid(18),makeNoiseGrid(42),makeNoiseGrid(96),makeNoiseGrid(210)];
+ const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+ function noiseAt(nx,ny,g){
+  const n=g.cells,x=nx*n,y=ny*n,ix=Math.floor(x),iy=Math.floor(y),fx=smooth(x-ix),fy=smooth(y-iy),w=n+1,v=g.values;
+  const a=THREE.MathUtils.lerp(v[iy*w+ix],v[iy*w+ix+1],fx);
+  const b=THREE.MathUtils.lerp(v[(iy+1)*w+ix],v[(iy+1)*w+ix+1],fx);
+  return THREE.MathUtils.lerp(a,b,fy);
+ }
+ const base=[66,91,47],light=[82,105,54],olive=[99,99,53],earth=[104,88,54],shade=[49,75,41];
  for(let y=0;y<texSize;y++)for(let x=0;x<texSize;x++){
-  // Work on a coarse grid so the result has intentional chunky patches, not photographic grain.
-  const nx=Math.floor(x/2)/ (texSize/2),ny=Math.floor(y/2)/(texSize/2);
-  const broad=tileNoise(nx,ny,noise[0])*.58+tileNoise(nx,ny,noise[1])*.29+tileNoise(nx,ny,noise[2])*.13;
-  const mid=tileNoise(nx,ny,noise[3]);
-  const value=Math.max(0,Math.min(.999,(broad-.5)*1.85+.5+(mid-.5)*.10));
-  const idx=Math.min(palette.length-1,Math.floor(value*palette.length));
-  const c=palette[idx],p=(y*texSize+x)*4;
-  pixels[p]=c[0];pixels[p+1]=c[1];pixels[p+2]=c[2];pixels[p+3]=255;
+  const nx=x/(texSize-1),ny=y/(texSize-1);
+  const broad=noiseAt(nx,ny,grids[0])*.48+noiseAt(nx,ny,grids[1])*.34+noiseAt(nx,ny,grids[2])*.18;
+  const fine=noiseAt(nx,ny,grids[3]);
+  // Mostly green field; subtle, narrow mottling rather than camouflage-like blobs.
+  let c=base.map((v,k)=>THREE.MathUtils.lerp(v,light[k],smooth((broad-.38)*1.25)*.52));
+  const olivePatch=smooth((broad-.57)*2.1)*.20;
+  const dryPatch=smooth((noiseAt(nx,ny,grids[1])-.72)*5)*.11;
+  const darkPatch=smooth((.31-broad)*2.4)*.24;
+  c=c.map((v,k)=>THREE.MathUtils.lerp(v,olive[k],olivePatch));
+  c=c.map((v,k)=>THREE.MathUtils.lerp(v,earth[k],dryPatch));
+  c=c.map((v,k)=>THREE.MathUtils.lerp(v,shade[k],darkPatch));
+  // Restrained fine color variation gives a painted old-game texture, not sensor noise.
+  const variation=(fine-.5)*5;
+  const p=(y*texSize+x)*4;
+  pixels[p]=Math.max(0,Math.min(255,Math.round(c[0]+variation)));
+  pixels[p+1]=Math.max(0,Math.min(255,Math.round(c[1]+variation)));
+  pixels[p+2]=Math.max(0,Math.min(255,Math.round(c[2]+variation*.65)));
+  pixels[p+3]=255;
  }
  groundCtx.putImageData(imageData,0,0);
  const groundTexture=new THREE.CanvasTexture(groundCanvas);
  groundTexture.colorSpace=THREE.SRGBColorSpace;
  groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;
- groundTexture.repeat.set(8,8);
+ groundTexture.repeat.set(1,1);
  groundTexture.magFilter=THREE.NearestFilter;
  groundTexture.minFilter=THREE.NearestMipmapNearestFilter;
  groundTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),isMobileDevice?2:8);
