@@ -102,37 +102,35 @@ groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(groundColors,3))
 const groundCanvas=document.createElement('canvas');
  groundCanvas.width=1024;groundCanvas.height=1024;
  const groundCtx=groundCanvas.getContext('2d');
- // Seamless painterly meadow texture: broad blended color clouds, no pixel speckles.
- const texSize=1024, imageData=groundCtx.createImageData(texSize,texSize), pixels=imageData.data;
- const periods=[3,5,9,17,33,65], weights=[.34,.25,.18,.12,.075,.035];
- const noise=periods.map(p=>{const values=new Float32Array(p*p);for(let i=0;i<values.length;i++)values[i]=Math.random();return {p,values};});
- const smooth=t=>t*t*(3-2*t);
+ // Soft retro-game meadow: broad irregular olive/green/brown brush-like patches.
+ const texSize=768, imageData=groundCtx.createImageData(texSize,texSize), pixels=imageData.data;
+ const periods=[3,6,12,24,48], noise=periods.map(p=>{const values=new Float32Array(p*p);for(let i=0;i<values.length;i++)values[i]=Math.random();return {p,values};});
+ const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  function tileNoise(nx,ny,layer){
   const p=layer.p,gx=nx*p,gy=ny*p,x0=Math.floor(gx),y0=Math.floor(gy),fx=smooth(gx-x0),fy=smooth(gy-y0);
-  const ix=x0%p,iy=y0%p,ix1=(ix+1)%p,iy1=(iy+1)%p,v=layer.values;
+  const ix=((x0%p)+p)%p,iy=((y0%p)+p)%p,ix1=(ix+1)%p,iy1=(iy+1)%p,v=layer.values;
   const top=THREE.MathUtils.lerp(v[iy*p+ix],v[iy*p+ix1],fx);
   const bottom=THREE.MathUtils.lerp(v[iy1*p+ix],v[iy1*p+ix1],fx);
   return THREE.MathUtils.lerp(top,bottom,fy);
  }
- const dark=[43,67,34],green=[68,91,39],olive=[103,105,49],earth=[91,77,43];
+ const mix=(a,b,t)=>a+(b-a)*t;
+ const palette=[[39,65,35],[48,77,39],[62,88,43],[77,94,48],[94,96,53],[105,91,53],[83,75,46]];
  for(let y=0;y<texSize;y++)for(let x=0;x<texSize;x++){
-  const nx=x/texSize,ny=y/texSize;let n=0;
-  for(let k=0;k<noise.length;k++)n+=tileNoise(nx,ny,noise[k])*weights[k];
-  const broad=tileNoise(nx,ny,noise[0])*.72+tileNoise(nx,ny,noise[1])*.28;
-  const detail=tileNoise(nx,ny,noise[3])-.5;
-  const t=Math.max(0,Math.min(1,(n-.27)*2.25));
-  const soil=Math.max(0,Math.min(1,(.43-broad)*2.6));
-  const blend=(a,b,k)=>a+(b-a)*k;
-  let c=dark.map((v,i)=>blend(v,green[i],t));
-  const warm=soil*(.18+Math.max(0,detail)*.24);
-  c=c.map((v,i)=>blend(v,earth[i],warm));
-  const light=Math.max(0,Math.min(1,(broad-.66)*1.6))*.22;
-  c=c.map((v,i)=>blend(v,olive[i],light));
-  const grain=(Math.random()-.5)*2.2;
+  const nx=x/texSize,ny=y/texSize;
+  // Gentle coordinate warping makes the patches meander like painted grass, without visible tiling.
+  const wx=nx+Math.sin(ny*Math.PI*4)*.018+Math.sin(ny*Math.PI*10)*.006;
+  const wy=ny+Math.sin(nx*Math.PI*6)*.014;
+  const broad=tileNoise(wx,wy,noise[0])*.48+tileNoise(wx,wy,noise[1])*.32+tileNoise(wx,wy,noise[2])*.20;
+  const mid=tileNoise(wx,wy,noise[3])-.5, fine=tileNoise(wx,wy,noise[4])-.5;
+  const field=Math.max(0,Math.min(.999,(broad-.5)*1.75+.5+mid*.12+fine*.035));
+  const scaled=field*(palette.length-1),idx=Math.floor(scaled),t=smooth(scaled-idx);
+  const c=palette[idx].map((v,k)=>mix(v,palette[Math.min(idx+1,palette.length-1)][k],t));
+  // Subtle soft variation, not sharp dots or geometric blades.
+  const shade=(tileNoise(wx,wy,noise[3])-.5)*5+(Math.random()-.5)*1.4;
   const p=(y*texSize+x)*4;
-  pixels[p]=Math.max(0,Math.min(255,c[0]+grain));
-  pixels[p+1]=Math.max(0,Math.min(255,c[1]+grain));
-  pixels[p+2]=Math.max(0,Math.min(255,c[2]+grain));
+  pixels[p]=Math.max(0,Math.min(255,c[0]+shade));
+  pixels[p+1]=Math.max(0,Math.min(255,c[1]+shade));
+  pixels[p+2]=Math.max(0,Math.min(255,c[2]+shade*.72));
   pixels[p+3]=255;
  }
  groundCtx.putImageData(imageData,0,0);
@@ -140,7 +138,7 @@ const groundCanvas=document.createElement('canvas');
  const groundTexture=new THREE.CanvasTexture(groundCanvas);
  groundTexture.colorSpace=THREE.SRGBColorSpace;
  groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;
- groundTexture.repeat.set(3.2,3.2);
+ groundTexture.repeat.set(8,8);
  groundTexture.magFilter=THREE.LinearFilter;
  groundTexture.minFilter=THREE.LinearMipmapLinearFilter;
  groundTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),isMobileDevice?2:8);
