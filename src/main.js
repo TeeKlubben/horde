@@ -216,23 +216,69 @@ const groundCanvas=document.createElement('canvas');
   streak.position.set(x,baseHeightAt(x,z)-.16,z);streak.rotation.y=(Math.random()-.5)*.16;scene.add(streak);
  }
 
-const stoneMats=[
- new THREE.MeshStandardMaterial({color:0x777b70,roughness:1}),
- new THREE.MeshStandardMaterial({color:0x918c78,roughness:1}),
- new THREE.MeshStandardMaterial({color:0x656e68,roughness:1})
-];
-const stoneMat=stoneMats[0];
-for(let i=0;i<(isMobileDevice?38:62);i++){
- const x=(Math.random()-.5)*size*.82,z=(Math.random()-.5)*size*.82,r=.28+Math.random()*.68;
- const group=new THREE.Group(),y=heightAt(x,z);
- const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),stoneMats[Math.floor(Math.random()*stoneMats.length)]);
- rock.scale.set(1,.62+Math.random()*.35,.86);rock.rotation.set(Math.random()*.5,Math.random()*Math.PI,Math.random()*.35);rock.position.y=r*.32;rock.castShadow=true;group.add(rock);
- if(Math.random()>.38){
-  const chip=new THREE.Mesh(new THREE.IcosahedronGeometry(r*.48,1),stoneMats[Math.floor(Math.random()*stoneMats.length)]);
-  chip.position.set(r*.55,r*.18,r*.18);chip.scale.set(1,.7,.9);chip.castShadow=true;group.add(chip);
+(()=>{
+ const stoneMaterials=[
+  new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0x77796f,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0x8c8777,roughness:1,flatShading:true})
+ ];
+ const stonePalette=[
+  new THREE.Color(0x777b70),new THREE.Color(0x918c7c),
+  new THREE.Color(0x646e6a),new THREE.Color(0xa09782),
+  new THREE.Color(0x85877d),new THREE.Color(0x6d7169)
+ ];
+ function createFacetedStone(seed){
+  const geometry=new THREE.IcosahedronGeometry(1,1).toNonIndexed();
+  const positions=geometry.getAttribute('position');
+  const colors=[];
+  for(let vertex=0;vertex<positions.count;vertex+=3){
+   const face=Math.floor(vertex/3);
+   const random=Math.abs(Math.sin((face+1)*127.1+seed*311.7)*43758.5453)%1;
+   const shade=.84+random*.28;
+   const color=stonePalette[Math.floor(random*stonePalette.length)].clone().multiplyScalar(shade);
+   for(let corner=0;corner<3;corner++){
+    const index=vertex+corner;
+    const px=positions.getX(index),py=positions.getY(index),pz=positions.getZ(index);
+    const wobble=.91+Math.abs(Math.sin((index+1)*19.17+seed*7.3))*.13;
+    positions.setXYZ(index,px*wobble,Math.max(-.58,py*wobble),pz*wobble);
+    colors.push(color.r,color.g,color.b);
+   }
+  }
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  return geometry;
  }
- group.position.set(x,y,z);scene.add(group);
-}
+ const count=isMobileDevice?38:62;
+ for(let index=0;index<count;index++){
+  const x=(Math.random()-.5)*size*.82;
+  const z=(Math.random()-.5)*size*.82;
+  const radius=.30+Math.pow(Math.random(),1.45)*.78;
+  const group=new THREE.Group();
+  const rock=new THREE.Mesh(createFacetedStone(index),stoneMaterials[0]);
+  rock.scale.set(
+   radius*(.88+Math.random()*.38),
+   radius*(.56+Math.random()*.25),
+   radius*(.78+Math.random()*.42)
+  );
+  rock.rotation.set((Math.random()-.5)*.22,Math.random()*Math.PI*2,(Math.random()-.5)*.22);
+  rock.position.y=radius*.22;
+  rock.castShadow=true;
+  rock.receiveShadow=true;
+  group.add(rock);
+  if(radius>.76&&Math.random()>.52){
+   const chip=new THREE.Mesh(createFacetedStone(index+100),stoneMaterials[Math.random()>.5?1:2]);
+   const chipSize=radius*(.22+Math.random()*.16);
+   chip.scale.set(chipSize,chipSize*.66,chipSize*.86);
+   chip.position.set((Math.random()-.5)*radius*1.25,chipSize*.12,(Math.random()-.5)*radius);
+   chip.rotation.y=Math.random()*Math.PI*2;
+   chip.castShadow=true;
+   chip.receiveShadow=true;
+   group.add(chip);
+  }
+  group.position.set(x,heightAt(x,z),z);
+  scene.add(group);
+ }
+})();
 
 // A small wooden military outpost built into the uneven terrain.
 const campBarriers=[];
