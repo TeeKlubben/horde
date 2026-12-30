@@ -621,7 +621,7 @@ function taperedLimb(a,b,rA,rB,material,parent=arms){
    capsuleBetween([-.36,-.335,-1.02],[-.34,-.405,-.91],.034,skinMat,parent);
   }
  }
-makeForearm(-1);makeForearm(1,weaponArm);
+// Only the weapon arm is shown in first person; hide the empty left arm.\n makeForearm(1,weaponArm);
 
 // Sword: leather grip, crossguard and a tapered steel blade.
 const sword = new THREE.Group();
@@ -783,7 +783,7 @@ function attack(){
  }
  const weaponStats={sword:{cooldown:.48,damage:1,range:3.1,cone:.78},mace:{cooldown:.78,damage:3,range:3.2,cone:.72},knife:{cooldown:.25,damage:1,range:2.45,cone:.86},bow:{cooldown:.72,damage:2,range:18,cone:.97},greatsword:{cooldown:.72,damage:2,range:3.8,cone:.66}}[currentWeapon];
  attackCooldown=weaponStats.cooldown;
- attackDuration=currentWeapon==='knife'?.15:currentWeapon==='mace'?.23:currentWeapon==='greatsword'?.25:.19;
+ attackDuration=currentWeapon==='knife'?.30:currentWeapon==='mace'?.62:currentWeapon==='greatsword'?.68:.48;
  attackTime=attackDuration;attackStyle=attackVariant++%3;attackDirection=1;
  sound(190,.16,'sawtooth',.025,-115);
  const forward=new THREE.Vector3();camera.getWorldDirection(forward);
