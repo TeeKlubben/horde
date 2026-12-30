@@ -173,7 +173,7 @@ const groundCanvas=document.createElement('canvas');
   new THREE.MeshStandardMaterial({color:0x9aa95a,roughness:1}),
   new THREE.MeshStandardMaterial({color:0x536f3b,roughness:1})
  ];
- const grassTufts=isMobileDevice?420:1850;
+ const grassTufts=isMobileDevice?120:1850;
  const count=grassTufts*3, batches=bladeMats.map(mat=>{const mesh=new THREE.InstancedMesh(bladeGeo,mat,count);mesh.castShadow=false;mesh.receiveShadow=true;scene.add(mesh);return mesh;});
  const used=[0,0,0],dummy=new THREE.Object3D();
  for(let i=0;i<grassTufts;i++){
