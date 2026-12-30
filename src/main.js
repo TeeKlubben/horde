@@ -610,7 +610,7 @@ function attack(){
  }
  const weaponStats={sword:{cooldown:.48,damage:1,range:3.1,cone:.78},mace:{cooldown:.78,damage:3,range:3.2,cone:.72},knife:{cooldown:.25,damage:1,range:2.45,cone:.86},bow:{cooldown:.72,damage:2,range:18,cone:.97},greatsword:{cooldown:.72,damage:2,range:3.8,cone:.66}}[currentWeapon];
  attackCooldown=weaponStats.cooldown;
- attackDuration=currentWeapon==='knife'?.24:currentWeapon==='mace'?.42:currentWeapon==='greatsword'?.40:.32;
+ attackDuration=currentWeapon==='knife'?.15:currentWeapon==='mace'?.23:currentWeapon==='greatsword'?.25:.19;
  attackTime=attackDuration;attackStyle=attackVariant++%3;attackDirection=1;
  sound(190,.16,'sawtooth',.025,-115);
  const forward=new THREE.Vector3();camera.getWorldDirection(forward);
@@ -728,19 +728,24 @@ function animate(now){
   }else if(attackTime>0&&currentWeapon!=='bow'){
    attackTime=Math.max(0,attackTime-dt);
    const p=1-attackTime/attackDuration;
-   const wind=Math.sin(Math.min(1,p/.24)*Math.PI/2);
-   const strike=THREE.MathUtils.clamp((p-.24)/.76,0,1);
-   const hit=strike*strike*(3-2*strike);
-   const profiles=[
-    {x:-1.12,z:.10,y:-.04}, // overhead chop
-    {x:-.78,z:.62,y:-.30},  // diagonal cut
-    {x:-.66,z:-.58,y:.32}   // sweeping cut
+   // Three clearly different motions: overhead chop, diagonal cut, wide horizontal sweep.
+   const poses=[
+    {wind:[-.95,.02,-.02],strike:[.78,-.08,.04],follow:[-.22,.02,0]},
+    {wind:[-.48,-.78,.34],strike:[.42,.92,-.42],follow:[-.18,-.12,.08]},
+    {wind:[-.28,.82,-.38],strike:[.30,-1.02,.52],follow:[-.12,.18,-.08]}
    ];
-   const move=profiles[attackStyle];
-   const weight=currentWeapon==='greatsword'?1.18:currentWeapon==='knife'?.72:currentWeapon==='mace'?1.08:1;
-   weaponArm.rotation.x=-wind*.16+hit*move.x*weight;
-   weaponArm.rotation.z=wind*move.z*.18+hit*move.z*weight;
-   weaponArm.rotation.y=wind*-move.y*.15+hit*move.y*weight;
+   const pose=poses[attackStyle];
+   const weight=currentWeapon==='greatsword'?1.22:currentWeapon==='knife'?.82:currentWeapon==='mace'?1.12:1;
+   let from,to,t;
+   if(p<.28){from=[0,0,0];to=pose.wind;t=THREE.MathUtils.smoothstep(p,0,.28);}
+   else if(p<.62){from=pose.wind;to=pose.strike;t=THREE.MathUtils.smoothstep(p,.28,.62);}
+   else{from=pose.strike;to=pose.follow;t=THREE.MathUtils.smoothstep(p,.62,1);}
+   weaponArm.rotation.x=THREE.MathUtils.lerp(from[0],to[0],t)*weight;
+   weaponArm.rotation.z=THREE.MathUtils.lerp(from[1],to[1],t)*weight;
+   weaponArm.rotation.y=THREE.MathUtils.lerp(from[2],to[2],t)*weight;
+   const snap=Math.sin(Math.PI*THREE.MathUtils.clamp((p-.28)/.34,0,1));
+   weaponArm.position.x=.0+snap*(attackStyle===2?-.12:attackStyle===1?.08:0);
+   weaponArm.position.y=snap*(attackStyle===0?-.10:.025);
   }
   else{weaponArm.rotation.x=THREE.MathUtils.lerp(weaponArm.rotation.x,0,Math.min(1,dt*13));weaponArm.rotation.z=THREE.MathUtils.lerp(weaponArm.rotation.z,0,Math.min(1,dt*13));weaponArm.rotation.y=THREE.MathUtils.lerp(weaponArm.rotation.y,0,Math.min(1,dt*13));}
   for(let i=arrowProjectiles.length-1;i>=0;i--){
