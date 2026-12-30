@@ -78,16 +78,19 @@ function hillHeightAt(x,z){
  return mainPeak+broadShoulder;
 }
 function heightAt(x,z){return baseHeightAt(x,z)+hillHeightAt(x,z)-riverDepth(x,z);}
-const size=150, segments=210, verts=[], indices=[];
+const size=150, segments=210, verts=[], uvs=[], indices=[];
 for(let iz=0;iz<=segments;iz++) for(let ix=0;ix<=segments;ix++){
  const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
  verts.push(x,heightAt(x,z),z);
+ uvs.push(ix/segments,iz/segments);
 }
 for(let iz=0;iz<segments;iz++) for(let ix=0;ix<segments;ix++){
  const a=iz*(segments+1)+ix,b=a+1,c=a+segments+1,d=c+1;
  indices.push(a,c,b,b,c,d);
 }
-const groundGeo=new THREE.BufferGeometry();groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+const groundGeo=new THREE.BufferGeometry();
+groundGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+groundGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
 const groundColors=[];
 for(let iz=0;iz<=segments;iz++)for(let ix=0;ix<=segments;ix++){
  const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
