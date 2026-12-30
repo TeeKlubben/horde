@@ -410,7 +410,7 @@ function makeSkeletonArcher(x,z){
  const bow=new THREE.Group();bow.position.set(-.49,1.08,.30);g.add(bow);
  const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-.43,0),new THREE.Vector3(-.2,-.25,0),new THREE.Vector3(-.24,0,0),new THREE.Vector3(-.2,.25,0),new THREE.Vector3(0,.43,0)]);
  part(new THREE.TubeGeometry(curve,18,.035,5,false),leather,bow,[0,0,0]);
- const string=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-.43,.01),new THREE.Vector3(0,0,.01),new THREE.Vector3(0,.43,.01)]);
+ const string=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-.43,.01),new THREE.Vector3(.36,0,.01),new THREE.Vector3(0,.43,.01)]);
  bow.add(new THREE.Line(string,new THREE.LineBasicMaterial({color:0xe5d9bb})));
  // Replace the disconnected arm pose with clear bone links that physically meet the bow and string.
  arms.forEach(a=>{a.shoulder.visible=false;});
