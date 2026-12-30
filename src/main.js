@@ -555,46 +555,64 @@ const darkSteelMat = new THREE.MeshStandardMaterial({color:0x59666a,metalness:.6
 const weaponArm = new THREE.Group();
 arms.add(weaponArm);
 function taperedLimb(a,b,rA,rB,material,parent=arms){
-  const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
-  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rB,rA,dir.length(),14,1),material);
-  mesh.position.copy(start).add(end).multiplyScalar(.5);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());parent.add(mesh);
+  const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),axis=B.clone().sub(A);
+  const length=axis.length();
+  const geo=new THREE.CylinderGeometry(rB,rA,length,16,1,false);
+  const mesh=new THREE.Mesh(geo,material);
+  mesh.position.copy(A).add(B).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize());
+  parent.add(mesh);
+  const capA=new THREE.Mesh(new THREE.SphereGeometry(rA,16,12),material);
+  capA.position.copy(A);parent.add(capA);
+  const capB=new THREE.Mesh(new THREE.SphereGeometry(rB,16,12),material);
+  capB.position.copy(B);parent.add(capB);
+ }
+ function capsuleBetween(a,b,r,material,parent){
+  const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),axis=B.clone().sub(A);
+  const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(.01,axis.length()-r*2),6,12),material);
+  mesh.position.copy(A).add(B).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize());
+  parent.add(mesh);return mesh;
  }
  function makeForearm(side,parent=arms){
-  const elbow=[side*.55,-.64,-.73],wrist=[side*.43,-.36,-1.02];
-  taperedLimb(elbow,wrist,.135,.105,sleeveMat,parent);
-  const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.112,.135,.085,14),leatherMat);
-  const cuffA=new THREE.Vector3(...elbow).lerp(new THREE.Vector3(...wrist),.88);
-  const cuffB=new THREE.Vector3(...elbow).lerp(new THREE.Vector3(...wrist),.98);
-  const cuffDir=cuffB.clone().sub(cuffA);
-  cuff.position.copy(cuffA).add(cuffB).multiplyScalar(.5);
-  cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),cuffDir.normalize());parent.add(cuff);
+  const elbow=[side*.60,-.82,-.63],wrist=[side*.46,-.39,-.98];
+  taperedLimb(elbow,wrist,.155,.105,sleeveMat,parent);
+  const cuff=new THREE.Mesh(new THREE.TorusGeometry(.105,.025,8,18),leatherMat);
+  const cuffPos=new THREE.Vector3(...wrist).add(new THREE.Vector3(0,-.015,0));
+  cuff.position.copy(cuffPos);
+  const cuffAxis=new THREE.Vector3(...wrist).sub(new THREE.Vector3(...elbow)).normalize();
+  cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),cuffAxis);
+  parent.add(cuff);
 
-  const palm=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),skinMat);
   if(side===1){
-   // Palm closes around the sword grip; fingers curl across its front.
-   palm.position.set(.475,-.395,-.955);palm.scale.set(.125,.105,.085);palm.rotation.z=-.12;parent.add(palm);
+   // A continuous palm sits behind the sword grip; four curled fingers close over it.
+   const palm=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),skinMat);
+   palm.position.set(.475,-.405,-1.015);
+   palm.scale.set(.115,.145,.105);
+   palm.rotation.z=-.10;parent.add(palm);
    for(let i=0;i<4;i++){
-    const x=.425+i*.035;
-    const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.026,.075,5,8),skinMat);
-    finger.position.set(x,-.455,-1.005);finger.rotation.set(-.42,0,(i-1.5)*-.045);parent.add(finger);
-    const tip=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),skinMat);
-    tip.position.set(x+.012,-.435,-.965);parent.add(tip);
+    const y=-.315-i*.065;
+    capsuleBetween([.405,y,-.985],[.505,y-.012,-.835],.029,skinMat,parent);
+    const tip=new THREE.Mesh(new THREE.SphereGeometry(.029,12,10),skinMat);
+    tip.position.set(.505,y-.012,-.835);parent.add(tip);
    }
-   const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.032,.09,5,8),skinMat);
-   thumb.position.set(.365,-.375,-.975);thumb.rotation.set(-.45,0,-.78);parent.add(thumb);
+   // Thumb crosses the grip from the inner side.
+   capsuleBetween([.385,-.335,-.99],[.405,-.405,-.84],.035,skinMat,parent);
+   const thumbTip=new THREE.Mesh(new THREE.SphereGeometry(.034,12,10),skinMat);
+   thumbTip.position.set(.405,-.405,-.84);parent.add(thumbTip);
   }else{
-   // A relaxed but closed off-hand fist, with rounded knuckles.
-   palm.position.set(-.43,-.315,-1.075);palm.scale.set(.125,.105,.09);palm.rotation.z=-.12;parent.add(palm);
+   // The empty hand is a compact, relaxed fist rather than a block.
+   const palm=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),skinMat);
+   palm.position.set(-.455,-.36,-1.055);
+   palm.scale.set(.12,.145,.105);
+   palm.rotation.z=-.12;parent.add(palm);
    for(let i=0;i<4;i++){
-    const x=-.515+i*.055;
-    const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.075,5,8),skinMat);
-    finger.position.set(x,-.385,-1.105);finger.rotation.set(-.35,0,.08);parent.add(finger);
-    const knuckle=new THREE.Mesh(new THREE.SphereGeometry(.03,10,8),skinMat);
-    knuckle.position.set(x,-.365,-1.075);parent.add(knuckle);
+    const x=-.545+i*.06,y=-.405;
+    capsuleBetween([x,y,-1.02],[x+.012,y-.015,-.91],.03,skinMat,parent);
+    const knuckle=new THREE.Mesh(new THREE.SphereGeometry(.031,12,10),skinMat);
+    knuckle.position.set(x+.012,y-.015,-.91);parent.add(knuckle);
    }
-   const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.032,.085,5,8),skinMat);
-   thumb.position.set(-.32,-.32,-1.04);thumb.rotation.set(-.25,0,-.82);parent.add(thumb);
+   capsuleBetween([-.36,-.335,-1.02],[-.34,-.405,-.91],.034,skinMat,parent);
   }
  }
 makeForearm(-1);makeForearm(1,weaponArm);
