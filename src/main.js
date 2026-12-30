@@ -121,30 +121,45 @@ const groundCanvas=document.createElement('canvas');
   pixels[i+3]=255;
  }
  groundCtx.putImageData(imageData,0,0);
- // Thousands of short, fine blades create the fibrous, non-plastic surface.
- const fibers=['#82934b','#71863e','#536d30','#3d5729','#9a9b50','#2e4825'];
- for(let i=0;i<46000;i++){
-  const x=Math.random()*texSize,y=Math.random()*texSize,angle=(Math.random()-.5)*1.2-Math.PI*.22;
-  const len=.8+Math.random()*3.8;
-  groundCtx.globalAlpha=.12+Math.random()*.24;
-  groundCtx.strokeStyle=fibers[(Math.random()*fibers.length)|0];
-  groundCtx.lineWidth=.35+Math.random()*.65;
-  groundCtx.beginPath();groundCtx.moveTo(x,y);
-  groundCtx.quadraticCurveTo(x+Math.cos(angle)*len*.55-1,y+Math.sin(angle)*len*.55-1,x+Math.cos(angle)*len,y+Math.sin(angle)*len);
-  groundCtx.stroke();
- }
- // Sparse tiny dark soil gaps and lighter blades break up the repeating pattern.
- for(let i=0;i<7200;i++){
+ // Broad painterly patches: irregular clumps of warm and cool greens.
+ const patchColors=['#314c27','#405d2d','#58733a','#718746','#8b9850','#a0a05a','#665c35'];
+ for(let i=0;i<1750;i++){
   const x=Math.random()*texSize,y=Math.random()*texSize;
-  groundCtx.globalAlpha=.08+Math.random()*.16;
-  groundCtx.fillStyle=Math.random()>.5?'#263f20':'#a0a15a';
-  groundCtx.fillRect(x,y,.5+Math.random()*1.2,.5+Math.random()*1.1);
+  const rx=5+Math.random()*28,ry=3+Math.random()*17;
+  groundCtx.save();groundCtx.translate(x,y);groundCtx.rotate(Math.random()*Math.PI);
+  groundCtx.globalAlpha=.10+Math.random()*.20;
+  groundCtx.fillStyle=patchColors[(Math.random()*patchColors.length)|0];
+  groundCtx.beginPath();groundCtx.ellipse(0,0,rx,ry,0,0,Math.PI*2);groundCtx.fill();
+  groundCtx.restore();
+ }
+ // Short hand-painted grass strokes grouped in loose tufts, not evenly sprinkled pixels.
+ const fibers=['#a4a45e','#929d53','#7f9148','#6c813d','#536d30','#405b2a','#314b25'];
+ for(let cluster=0;cluster<520;cluster++){
+  const cx=Math.random()*texSize,cy=Math.random()*texSize;
+  const amount=35+Math.floor(Math.random()*95);
+  for(let j=0;j<amount;j++){
+   const x=cx+(Math.random()-.5)*48,y=cy+(Math.random()-.5)*34;
+   const angle=(Math.random()-.5)*1.45-Math.PI*.22,len=1.5+Math.random()*6.5;
+   groundCtx.globalAlpha=.22+Math.random()*.38;
+   groundCtx.strokeStyle=fibers[(Math.random()*fibers.length)|0];
+   groundCtx.lineWidth=.45+Math.random()*1.0;
+   groundCtx.beginPath();groundCtx.moveTo(x,y);
+   groundCtx.quadraticCurveTo(x+Math.cos(angle)*len*.45-1,y+Math.sin(angle)*len*.45-1,x+Math.cos(angle)*len,y+Math.sin(angle)*len);
+   groundCtx.stroke();
+  }
+ }
+ // Small exposed-soil flecks and pale dry-grass tufts add readable color contrast.
+ for(let i=0;i<6800;i++){
+  const x=Math.random()*texSize,y=Math.random()*texSize;
+  groundCtx.globalAlpha=.12+Math.random()*.22;
+  groundCtx.fillStyle=Math.random()>.58?'#a6a064':'#493f2a';
+  groundCtx.beginPath();groundCtx.ellipse(x,y,.7+Math.random()*2.2,.45+Math.random()*1.3,Math.random()*Math.PI,0,Math.PI*2);groundCtx.fill();
  }
  groundCtx.globalAlpha=1;
  const groundTexture=new THREE.CanvasTexture(groundCanvas);
  groundTexture.colorSpace=THREE.SRGBColorSpace;
  groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;
- groundTexture.repeat.set(8,8);
+ groundTexture.repeat.set(6,6);
  groundTexture.magFilter=THREE.LinearFilter;
  groundTexture.minFilter=THREE.LinearMipmapLinearFilter;
  groundTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),isMobileDevice?2:8);
@@ -158,7 +173,7 @@ const groundCanvas=document.createElement('canvas');
   new THREE.MeshStandardMaterial({color:0x9aa95a,roughness:1}),
   new THREE.MeshStandardMaterial({color:0x536f3b,roughness:1})
  ];
- const grassTufts=isMobileDevice?100:220;
+ const grassTufts=isMobileDevice?420:1850;
  const count=grassTufts*3, batches=bladeMats.map(mat=>{const mesh=new THREE.InstancedMesh(bladeGeo,mat,count);mesh.castShadow=false;mesh.receiveShadow=true;scene.add(mesh);return mesh;});
  const used=[0,0,0],dummy=new THREE.Object3D();
  for(let i=0;i<grassTufts;i++){
@@ -179,7 +194,7 @@ const groundCanvas=document.createElement('canvas');
  // Tiny warm flowers appear only in scattered clumps, not as a uniform carpet.
  const flowerGeo=new THREE.SphereGeometry(.055,7,5);
  const flowerMat=new THREE.MeshStandardMaterial({color:0xe6c56f,roughness:.8,emissive:0x38220b});
- const flowerCount=0;
+ const flowerCount=isMobileDevice?28:115;
  const flowers=new THREE.InstancedMesh(flowerGeo,flowerMat,flowerCount);
  for(let i=0;i<flowerCount;i++){
   const x=(Math.random()-.5)*size*.88,z=(Math.random()-.5)*size*.88;
@@ -388,10 +403,11 @@ buildMilitaryCamp();
  const bark=new THREE.MeshStandardMaterial({color:0x68472f,roughness:1,flatShading:false});
  const barkLight=new THREE.MeshStandardMaterial({color:0x876044,roughness:1,flatShading:false});
  const leafMats=[
-  new THREE.MeshStandardMaterial({color:0x3f6739,roughness:1}),
-  new THREE.MeshStandardMaterial({color:0x5d8243,roughness:1}),
-  new THREE.MeshStandardMaterial({color:0x78964d,roughness:1}),
-  new THREE.MeshStandardMaterial({color:0x91a75a,roughness:1})
+  new THREE.MeshStandardMaterial({color:0x315d36,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0x47783b,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0x679448,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0x91ad50,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0xb1b85a,roughness:1,flatShading:true})
  ];
  const placed=[];
  for(let attempt=0;attempt<900&&placed.length<(isMobileDevice?10:16);attempt++){
@@ -401,10 +417,10 @@ buildMilitaryCamp();
   if(Math.hypot(x-5,z-1)<9)continue; // merchant area
   if(Math.hypot(x-30,z+30)<19)continue; // military camp
   if(placed.some(p=>Math.hypot(x-p.x,z-p.z)<10))continue;
-  const y=heightAt(x,z),height=4.1+Math.random()*1.8,radius=1.15+Math.random()*.55;
+  const y=heightAt(x,z),height=4.4+Math.random()*2.0,radius=1.35+Math.random()*.72;
   const tree=new THREE.Group();
   tree.position.set(x,y,z);
-  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.23,.42,height*.76,9),bark);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.48,height*.76,7),bark);
   trunk.position.y=height*.36;trunk.castShadow=true;trunk.receiveShadow=true;tree.add(trunk);
   const branchCount=2+Math.floor(Math.random()*2);
   for(let b=0;b<branchCount;b++){
@@ -415,14 +431,16 @@ buildMilitaryCamp();
   }
   const crownY=height*.77;
   // Layered canopy clusters give each tree a soft, broad silhouette rather than a single polygon ball.
-  for(let k=0;k<6;k++){
-   const angle=k*Math.PI*2/6+Math.random()*.3,scale=.62+Math.random()*.34;
-   const puff=new THREE.Mesh(new THREE.IcosahedronGeometry(radius*scale,2),leafMats[Math.floor(Math.random()*leafMats.length)]);
-   puff.position.set(Math.cos(angle)*radius*.62,crownY+(Math.random()-.5)*.72,Math.sin(angle)*radius*.62);
-   puff.scale.set(1,1.08,.94);puff.rotation.y=angle;puff.castShadow=true;puff.receiveShadow=true;tree.add(puff);
+  for(let k=0;k<7;k++){
+   const angle=k*Math.PI*2/7+Math.random()*.35,scale=.62+Math.random()*.42;
+   const puff=new THREE.Mesh(new THREE.IcosahedronGeometry(radius*scale,1),leafMats[Math.floor(Math.random()*leafMats.length)]);
+   puff.position.set(Math.cos(angle)*radius*.68,crownY+(Math.random()-.5)*1.05,Math.sin(angle)*radius*.68);
+   puff.scale.set(.88+Math.random()*.34,.78+Math.random()*.48,.86+Math.random()*.32);
+   puff.rotation.set((Math.random()-.5)*.28,angle,(Math.random()-.5)*.24);
+   puff.castShadow=true;puff.receiveShadow=true;tree.add(puff);
   }
-  const top=new THREE.Mesh(new THREE.IcosahedronGeometry(radius*.76,2),leafMats[Math.floor(Math.random()*leafMats.length)]);
-  top.position.set(0,crownY+radius*.55,0);top.scale.set(1,1.08,1);top.castShadow=true;tree.add(top);
+  const top=new THREE.Mesh(new THREE.IcosahedronGeometry(radius*.82,1),leafMats[Math.floor(Math.random()*leafMats.length)]);
+  top.position.set(0,crownY+radius*.62,0);top.scale.set(.92,1.12,.96);top.castShadow=true;tree.add(top);
   scene.add(tree);
   placed.push({x,z});
   campObstacles.push({x,z,r:radius*.78,height:height*.72,baseY:y});
