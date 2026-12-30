@@ -43,7 +43,13 @@ function riverDepth(x,z){
  return .62*t*t*(3-2*t);
 }
 function baseHeightAt(x,z){return Math.sin(x*.16)*.48+Math.cos(z*.19)*.38+Math.sin((x+z)*.11)*.25;}
-function heightAt(x,z){return baseHeightAt(x,z)-riverDepth(x,z);}
+function hillHeightAt(x,z){
+ const dx=(x+27)/20,dz=(z+43)/17;
+ const mainPeak=8.2*Math.exp(-.5*(dx*dx+dz*dz));
+ const broadShoulder=2.1*Math.exp(-.5*((x+27)/29)**2-.5*((z+43)/25)**2);
+ return mainPeak+broadShoulder;
+}
+function heightAt(x,z){return baseHeightAt(x,z)+hillHeightAt(x,z)-riverDepth(x,z);}
 const size=150, segments=210, verts=[], indices=[];
 for(let iz=0;iz<=segments;iz++) for(let ix=0;ix<=segments;ix++){
  const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
