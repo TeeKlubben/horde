@@ -36,6 +36,32 @@ const sunHalo = new THREE.Mesh(
 sunHalo.position.copy(sunDisc.position);
 scene.add(sunHalo);
 
+ 
+// Soft white cumulus clouds above the playable valley.
+const cloudMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,fog:false});
+const cloudCoreGeometry=new THREE.SphereGeometry(1,16,12);
+const cloudPositions=[
+ [-48,38,-55,1.0],[-12,43,-72,.82],[31,39,-58,1.05],[62,46,-22,.78],
+ [-65,42,8,.9],[-28,47,45,.75],[18,41,62,1.0],[68,39,48,.82],
+ [5,49,-18,.68]
+];
+const clouds=[];
+for(const [x,y,z,scale] of cloudPositions){
+ const cloud=new THREE.Group();
+ const puffs=[
+  [0,0,0,1.35,.58,.72],[-1.05,-.08,.02,.88,.48,.62],
+  [.95,-.06,.08,1.02,.52,.7],[-.42,.38,.02,.92,.72,.68],
+  [.48,.42,.04,.82,.68,.66],[1.55,-.16,.06,.62,.4,.52]
+ ];
+ for(const [px,py,pz,sx,sy,sz] of puffs){
+  const puff=new THREE.Mesh(cloudCoreGeometry,cloudMaterial);
+  puff.position.set(px,py,pz);puff.scale.set(sx,sy,sz);
+  puff.castShadow=false;puff.receiveShadow=false;cloud.add(puff);
+ }
+ cloud.position.set(x,y,z);cloud.scale.setScalar(scale);
+ scene.add(cloud);clouds.push(cloud);
+}
+
 function riverCenterZ(x){return -8+5*Math.sin(x*.04)+2*Math.sin(x*.11);}
 function riverDepth(x,z){
  const d=Math.abs(z-riverCenterZ(x));
