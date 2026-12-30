@@ -597,6 +597,7 @@ function openMerchant(){merchantShopOpen=true;shopPanel.classList.add('visible')
 shopPanel.querySelector('#merchant-close').addEventListener('click',closeMerchant);
 merchantBuy.addEventListener('click',()=>{
  if(gold<30)return;
+ if(networkActive&&!networkHost){networkSend({type:'purchase'});merchantBuy.disabled=true;shopPanel.querySelector('.merchant-weapons').textContent='ТОРГОВЕЦ СЧИТАЕТ ЗОЛОТО…';return;}
  gold-=30;
  const pool=['mace','knife','bow','greatsword'],choice=pool[Math.floor(Math.random()*pool.length)];
  setWeapon(choice);
@@ -986,6 +987,15 @@ function attachNetworkConnection(conn,hostSide){
    remoteHealth=Number.isFinite(packet.health)?packet.health:100;
   }
   if(hostSide&&packet.type==='attack')applyRemoteAttack(packet);
+  if(hostSide&&packet.type==='purchase'){
+   if(gold>=30){gold-=30;const pool=['mace','knife','bow','greatsword'],choice=pool[Math.floor(Math.random()*pool.length)];networkSend({type:'weapon',weapon:choice,gold});updateProgressHud();}
+   else networkSend({type:'purchase-denied'});
+  }
+  if(!hostSide&&packet.type==='weapon'){
+   setWeapon(packet.weapon);gold=packet.gold??gold;shopPanel.querySelector('.merchant-weapons').textContent='ТЕБЕ ДОСТАЛОСЬ: '+({mace:'БУЛАВА',knife:'НОЖ',bow:'ЛУК',greatsword:'БОЛЬШОЙ МЕЧ'}[packet.weapon]);
+   shopPanel.querySelector('#merchant-balance').textContent='ЗОЛОТО: '+gold;merchantBuy.disabled=gold<30;updateProgressHud();sound(740,.24,'triangle',.05,260);
+  }
+  if(!hostSide&&packet.type==='purchase-denied'){merchantBuy.disabled=gold<30;shopPanel.querySelector('.merchant-weapons').textContent='НЕ ХВАТАЕТ ЗОЛОТА';}
   if(!hostSide&&packet.type==='damage'){
    health=Math.max(0,health-(Number(packet.amount)||0));updateHealthHud();sound(115,.12,'square',.035,-50);
    document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);
