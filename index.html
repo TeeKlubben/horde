@@ -32,6 +32,7 @@
         <p>Ты оказался на территории гоблинов.</p>
         <p>Найди их и попробуй выжить.</p>
         <button id="start">НАЧАТЬ</button>
+        <div id="online-lobby"><div class="online-divider">ИЛИ ИГРАЙ ВДВОЁМ</div><button id="create-room">СОЗДАТЬ КОМНАТУ</button><div class="join-room-row"><input id="room-code" maxlength="10" placeholder="КОД КОМНАТЫ" autocomplete="off" /><button id="join-room">ВОЙТИ</button></div><div id="network-status">Онлайн-режим: до двух игроков</div></div>
         <small>WASD — движение · мышь — обзор · Esc — освободить курсор</small>
       </div>
       <div id="health-bar"><div class="health-label"><span>ЗДОРОВЬЕ</span><strong id="health-value">100</strong></div><div class="health-track"><div id="health-fill"></div></div></div>
@@ -39,6 +40,7 @@
       <div id="message"></div>
       <div id="hurt"></div>
     </div>
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>
