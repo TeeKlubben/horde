@@ -217,45 +217,19 @@ const groundCanvas=document.createElement('canvas');
  }
 
 const stoneMats=[
- new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,flatShading:true}),
+ new THREE.MeshStandardMaterial({color:0x777b70,roughness:1}),
+ new THREE.MeshStandardMaterial({color:0x918c78,roughness:1}),
+ new THREE.MeshStandardMaterial({color:0x656e68,roughness:1})
 ];
-function makeRockGeometry(seed){
- const geo=new THREE.IcosahedronGeometry(1,1);
- const pos=geo.getAttribute('position'),colors=[];
- for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-  const hash=Math.abs(Math.sin((i+1)*127.1+seed*311.7)*43758.5453)%1;
-  const radial=.84+hash*.25;
-  let px=x*radial,py=y*radial,pz=z*radial;
-  // Broad, squat stones with a flattened underside that sits naturally in the soil.
-  py=Math.max(py,-.52);
-  pos.setXYZ(i,px,py,pz);
-  const palette=[[.39,.42,.39],[.49,.48,.42],[.34,.38,.38],[.56,.52,.43],[.43,.44,.42]];
-  const c=palette[Math.floor(hash*palette.length)];
-  const faceShade=y>.35?1.12:(y<-.15?.78:.96);
-  colors.push(c[0]*faceShade,c[1]*faceShade,c[2]*faceShade);
- }
- geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- geo.computeVertexNormals();
- return geo;
-}
+const stoneMat=stoneMats[0];
 for(let i=0;i<(isMobileDevice?38:62);i++){
- const x=(Math.random()-.5)*size*.82,z=(Math.random()-.5)*size*.82;
- const r=.30+Math.pow(Math.random(),1.45)*.78;
+ const x=(Math.random()-.5)*size*.82,z=(Math.random()-.5)*size*.82,r=.28+Math.random()*.68;
  const group=new THREE.Group(),y=heightAt(x,z);
- const rock=new THREE.Mesh(makeRockGeometry(i),stoneMats[0]);
- rock.scale.set(r*(.92+Math.random()*.32),r*(.58+Math.random()*.22),r*(.78+Math.random()*.42));
- rock.rotation.set((Math.random()-.5)*.24,Math.random()*Math.PI*2,(Math.random()-.5)*.22);
- rock.position.y=r*.22;
- rock.castShadow=true;rock.receiveShadow=true;group.add(rock);
- // A few fractured side pieces make larger stones feel like small natural outcrops.
- if(r>.72&&Math.random()>.48){
-  const chip=new THREE.Mesh(makeRockGeometry(i+100),stoneMats[0]);
-  const cr=r*(.25+Math.random()*.18);
-  chip.scale.set(cr,cr*.62,cr*.82);
-  chip.position.set((Math.random()-.5)*r*1.35,cr*.15,(Math.random()-.5)*r*1.1);
-  chip.rotation.y=Math.random()*Math.PI*2;
-  chip.castShadow=true;chip.receiveShadow=true;group.add(chip);
+ const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),stoneMats[Math.floor(Math.random()*stoneMats.length)]);
+ rock.scale.set(1,.62+Math.random()*.35,.86);rock.rotation.set(Math.random()*.5,Math.random()*Math.PI,Math.random()*.35);rock.position.y=r*.32;rock.castShadow=true;group.add(rock);
+ if(Math.random()>.38){
+  const chip=new THREE.Mesh(new THREE.IcosahedronGeometry(r*.48,1),stoneMats[Math.floor(Math.random()*stoneMats.length)]);
+  chip.position.set(r*.55,r*.18,r*.18);chip.scale.set(1,.7,.9);chip.castShadow=true;group.add(chip);
  }
  group.position.set(x,y,z);scene.add(group);
 }
