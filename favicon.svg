@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#4f7f9d"/><stop offset="1" stop-color="#18271e"/></linearGradient><linearGradient id="skin" x2="0" y2="1"><stop stop-color="#a7b94c"/><stop offset="1" stop-color="#52672b"/></linearGradient></defs>
+<rect width="512" height="512" rx="100" fill="url(#bg)"/><circle cx="390" cy="105" r="52" fill="#ffe6a0"/>
+<path d="M75 202 20 95l142 54M437 202l55-107-143 54" fill="#718b35" stroke="#283b20" stroke-width="18" stroke-linejoin="round"/>
+<path d="M95 250Q112 142 256 142t161 108l-18 134q-12 75-143 75T113 384Z" fill="url(#skin)" stroke="#283b20" stroke-width="18"/>
+<path d="M133 265q52-51 101 0-50 37-101 0M278 265q51-51 101 0-50 37-101 0" fill="#f2d78a" stroke="#283b20" stroke-width="14"/>
+<ellipse cx="187" cy="263" rx="13" ry="19" fill="#211f16"/><ellipse cx="325" cy="263" rx="13" ry="19" fill="#211f16"/>
+<path d="M211 326q45-30 90 0l-11 60q-34 34-68 0Z" fill="#30251b" stroke="#283b20" stroke-width="13"/><path d="m225 337 13 26 15-27 15 27 15-26" fill="#f3e8c7"/>
+</svg>
