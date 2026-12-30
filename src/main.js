@@ -639,6 +639,7 @@ function spawnWave(){
 }
 
 const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;
+let playerDowned=false,hostDowned=false,remoteDowned=false;
 function updateHealthHud(){const pct=Math.max(0,Math.min(100,health));document.querySelector('#health-fill').style.width=pct+'%';document.querySelector('#health-value').textContent=Math.ceil(pct);document.querySelector('#health-fill').style.filter=pct<25?'saturate(1.5) brightness(1.2)':'';}
 updateHealthHud();
 const touchMode=('ontouchstart' in window)||navigator.maxTouchPoints>0;
@@ -880,7 +881,7 @@ document.addEventListener('keydown',e=>{
  keys[e.code]=true;
  if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
  if(e.code==='KeyB'&&!e.repeat&&started){e.preventDefault();toggleSkillPanel();return;}
- if(e.code==='KeyE'&&started&&(touchMode||document.pointerLockElement===renderer.domElement)){if(Math.hypot(camera.position.x-merchantPosition.x,camera.position.z-merchantPosition.z)<4){openMerchant();return;}if(Math.hypot(camera.position.x-35,camera.position.z+30)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}}
+ if(e.code==='KeyE'&&started&&(touchMode||document.pointerLockElement===renderer.domElement)){if(networkActive&&((networkHost&&remoteDowned)||(!networkHost&&hostDowned))&&remotePlayerTarget&&Math.hypot(camera.position.x-remotePlayerTarget.position.x,camera.position.z-remotePlayerTarget.position.z)<3.6){tryRevive();return;}if(Math.hypot(camera.position.x-merchantPosition.x,camera.position.z-merchantPosition.z)<4){openMerchant();return;}if(Math.hypot(camera.position.x-35,camera.position.z+30)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}}
 });
 document.addEventListener('keyup',e=>keys[e.code]=false);
 function fireArrow(){
@@ -896,7 +897,7 @@ function fireArrow(){
  sound(720,.055,'triangle',.018,-420);
 }
 function attack(){
- if(!started||(!touchMode&&document.pointerLockElement!==renderer.domElement)||merchantShopOpen||skillPanelOpen||attackCooldown>0)return;
+ if(!started||playerDowned||(!touchMode&&document.pointerLockElement!==renderer.domElement)||merchantShopOpen||skillPanelOpen||attackCooldown>0)return;
  if(currentWeapon==='bow'){
   attackCooldown=.72;bowDrawTime=.38;attackTime=.38;
   drawnArrow.visible=true;
@@ -955,6 +956,15 @@ let networkSendTimer=0,remoteAvatar=null,remotePlayerTarget=null;
 const networkStatus=document.querySelector('#network-status');
 const networkInfo=document.querySelector('#network-info');
 const roomCodeInput=document.querySelector('#room-code');
+const revivePrompt=document.createElement('button');revivePrompt.id='revive-prompt';revivePrompt.textContent='ВОЗРОДИТЬ СОЮЗНИКА';document.body.append(revivePrompt);
+function tryRevive(){
+ if(!networkActive||!remotePlayerTarget)return;
+ const distance=Math.hypot(camera.position.x-remotePlayerTarget.position.x,camera.position.z-remotePlayerTarget.position.z);
+ if(distance>3.6)return;
+ if(networkHost&&remoteDowned){remoteHealth=45;remoteDowned=false;networkSend({type:'revived',target:'guest',health:45});setNetworkStatus('Союзник поднят!');}
+ else if(!networkHost&&hostDowned){networkSend({type:'revive'});setNetworkStatus('Пытаюсь поднять товарища…');}
+}
+revivePrompt.addEventListener('click',tryRevive);
 function setNetworkStatus(message){if(networkStatus)networkStatus.textContent=message;}
 function networkSend(packet){if(networkConnection?.open){try{networkConnection.send(packet);}catch(error){setNetworkStatus('Ошибка отправки: '+error.message);}}}
 function makeRemoteAvatar(){
@@ -984,7 +994,15 @@ function attachNetworkConnection(conn,hostSide){
   if(!packet||typeof packet!=='object')return;
   if(hostSide&&packet.type==='player'){
    remotePlayerTarget={position:new THREE.Vector3(packet.x,heightAt(packet.x,packet.z),packet.z),yaw:packet.yaw||0};
-   remoteHealth=Number.isFinite(packet.health)?packet.health:100;
+   remoteHealth=Number.isFinite(packet.health)?packet.health:100;remoteDowned=remoteHealth<=0;
+  }
+  if(hostSide&&packet.type==='revive'){
+   const close=remotePlayerTarget&&Math.hypot(camera.position.x-remotePlayerTarget.position.x,camera.position.z-remotePlayerTarget.position.z)<=3.6;
+   if(playerDowned&&close){health=45;playerDowned=false;updateHealthHud();networkSend({type:'revived',target:'host',health:45});setNetworkStatus('Товарищ поднял тебя!');}
+  }
+  if(!hostSide&&packet.type==='revived'){
+   if(packet.target==='guest'){health=packet.health||45;playerDowned=false;updateHealthHud();setNetworkStatus('Товарищ поднял тебя!');}
+   if(packet.target==='host'){hostDowned=false;setNetworkStatus('Товарищ снова в строю!');}
   }
   if(hostSide&&packet.type==='attack')applyRemoteAttack(packet);
   if(hostSide&&packet.type==='purchase'){
@@ -997,18 +1015,20 @@ function attachNetworkConnection(conn,hostSide){
   }
   if(!hostSide&&packet.type==='purchase-denied'){merchantBuy.disabled=gold<30;shopPanel.querySelector('.merchant-weapons').textContent='НЕ ХВАТАЕТ ЗОЛОТА';}
   if(!hostSide&&packet.type==='gameover'){health=0;updateHealthHud();setNetworkStatus('СЕССИЯ ЗАВЕРШЕНА');if(networkInfo)networkInfo.textContent='СЕССИЯ ЗАВЕРШЕНА';}
-  if(!hostSide&&packet.type==='damage'){
+  if(!hostSide&&packet.type==='damage'&&!playerDowned){
    health=Math.max(0,health-(Number(packet.amount)||0));updateHealthHud();sound(115,.12,'square',.035,-50);
    document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);
   }
   if(!hostSide&&packet.type==='snapshot'){
-   if(packet.player){remotePlayerTarget={position:new THREE.Vector3(packet.player.x,heightAt(packet.player.x,packet.player.z),packet.player.z),yaw:packet.player.yaw||0};}
+   if(packet.player){remotePlayerTarget={position:new THREE.Vector3(packet.player.x,heightAt(packet.player.x,packet.player.z),packet.player.z),yaw:packet.player.yaw||0};hostDowned=packet.player.health<=0;}
+   remoteDowned=packet.ally?.health<=0;
    wave=packet.wave??wave;xp=packet.xp??xp;gold=packet.gold??gold;updateProgressHud();
    syncNetworkEnemies(Array.isArray(packet.enemies)?packet.enemies:[]);
   }
  });
  conn.on('close',()=>{networkActive=false;setNetworkStatus('Друг отключился. Можно продолжить в одиночку.');if(remoteAvatar){scene.remove(remoteAvatar);remoteAvatar=null;}});
- conn.on('error',error=>setNetworkStatus('Ошибка соединения: '+error.message));
+ conn.on('error',error=>setNetworkStatus('Ошибка игрового соединения ('+(error.type||'network')+'): '+(error.message||error)));
+ conn.on('close',()=>{networkActive=false;setNetworkStatus('Соединение закрыто. Создайте новую комнату.');if(remoteAvatar){scene.remove(remoteAvatar);remoteAvatar=null;}});
 }
 let remoteHealth=100,remoteDamageCooldown=0;
 function syncNetworkEnemies(states){
@@ -1053,25 +1073,29 @@ function applyRemoteAttack(packet){
 function createOnlineRoom(){
  if(!window.Peer){setNetworkStatus('Не загрузилась библиотека онлайн-режима. Обнови страницу.');return;}
  if(networkPeer)networkPeer.destroy();
- const code='HORDE-'+Array.from(crypto.getRandomValues(new Uint8Array(4)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('');
+ const code='HORDE-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('');
  networkHost=true;networkActive=false;setNetworkStatus('Создаю комнату…');
- networkPeer=new window.Peer(code,{host:'0.peerjs.com',port:443,secure:true,debug:1});
+ networkPeer=new window.Peer(code,{host:'0.peerjs.com',port:443,secure:true,debug:2,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
  networkPeer.on('open',id=>{roomCodeInput.value=id;setNetworkStatus('Комната готова. Отправь другу код: '+id);if(networkInfo){networkInfo.innerHTML='КОМНАТА: <strong>'+id+'</strong> <button id="copy-room-code">КОПИРОВАТЬ</button>';networkInfo.querySelector('#copy-room-code').addEventListener('click',()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(id).then(()=>setNetworkStatus('Код комнаты скопирован.')).catch(()=>setNetworkStatus('Скопируй код вручную: '+id));else setNetworkStatus('Скопируй код вручную: '+id);});}beginGame();});
  networkPeer.on('connection',conn=>{
   if(networkConnection?.open){conn.close();return;}
   attachNetworkConnection(conn,true);
  });
- networkPeer.on('error',error=>setNetworkStatus('Не удалось создать комнату: '+error.message));
+ networkPeer.on('disconnected',()=>setNetworkStatus('Потеряна связь с сервером комнат.'));
+ networkPeer.on('error',error=>setNetworkStatus('Ошибка сервера комнат ('+(error.type||'network')+'): '+(error.message||error)));
 }
 function joinOnlineRoom(){
  if(!window.Peer){setNetworkStatus('Не загрузилась библиотека онлайн-режима. Обнови страницу.');return;}
  const code=roomCodeInput.value.trim().toUpperCase();
- if(!/^HORDE-[A-Z0-9]{4}$/.test(code)){setNetworkStatus('Введи код комнаты целиком.');return;}
+ if(!/^HORDE-[A-Z0-9]{8}$/.test(code)){setNetworkStatus('Введи код комнаты целиком.');return;}
  if(networkPeer)networkPeer.destroy();
  networkHost=false;networkActive=false;setNetworkStatus('Подключаюсь к '+code+'…');
- networkPeer=new window.Peer(undefined,{host:'0.peerjs.com',port:443,secure:true,debug:1});
- networkPeer.on('open',()=>{const conn=networkPeer.connect(code,{reliable:true,serialization:'json'});attachNetworkConnection(conn,false);});
- networkPeer.on('error',error=>setNetworkStatus('Не удалось подключиться: '+error.message));
+ networkPeer=new window.Peer(undefined,{host:'0.peerjs.com',port:443,secure:true,debug:2,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
+ let joinFinished=false;
+ const joinTimer=setTimeout(()=>{if(!joinFinished)setNetworkStatus('Сервер найден, но связь с комнатой не установилась за 20 секунд. Проверьте интернет/VPN и создайте новую комнату.');},20000);
+ networkPeer.on('open',()=>{setNetworkStatus('Сервер доступен. Ищу комнату '+code+'…');const conn=networkPeer.connect(code,{reliable:true,serialization:'json'});conn.on('open',()=>{joinFinished=true;clearTimeout(joinTimer);});conn.on('error',error=>{joinFinished=true;clearTimeout(joinTimer);setNetworkStatus('Ошибка игрового соединения: '+(error.message||error));});attachNetworkConnection(conn,false);});
+ networkPeer.on('disconnected',()=>setNetworkStatus('Потеряна связь с сервером комнат. Перезагрузи страницу.'));
+ networkPeer.on('error',error=>{joinFinished=true;clearTimeout(joinTimer);setNetworkStatus('Ошибка сервера комнат ('+(error.type||'network')+'): '+(error.message||error));});
 }
 document.querySelector('#create-room').addEventListener('click',createOnlineRoom);
 document.querySelector('#join-room').addEventListener('click',joinOnlineRoom);
@@ -1093,7 +1117,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{if(!touchMode||!started||
 renderer.domElement.addEventListener('pointermove',e=>{if(!touchMode||e.pointerId!==mobileLookPointer||!mobileLookLast)return;const dx=e.clientX-mobileLookLast.x,dy=e.clientY-mobileLookLast.y;mobileLookLast={x:e.clientX,y:e.clientY};yaw-=dx*.004;pitch-=dy*.003;pitch=Math.max(-1.35,Math.min(1.35,pitch));});
 function stopLook(e){if(e.pointerId===mobileLookPointer){mobileLookPointer=null;mobileLookLast=null;}}
 renderer.domElement.addEventListener('pointerup',stopLook);renderer.domElement.addEventListener('pointercancel',stopLook);
-mobileControls.querySelectorAll('button').forEach(btn=>{btn.addEventListener('pointerdown',e=>{e.preventDefault();if(btn.dataset.action==='jump'&&started)keys.Space=true;});btn.addEventListener('pointerup',()=>{if(btn.dataset.action==='jump')keys.Space=false;});btn.addEventListener('pointercancel',()=>{if(btn.dataset.action==='jump')keys.Space=false;});btn.addEventListener('click',()=>{if(!started)return;const action=btn.dataset.action;if(action==='attack')attack();if(action==='sprint'){mobileSprint=!mobileSprint;btn.classList.toggle('active',mobileSprint);}if(action==='interact'){if(Math.hypot(camera.position.x-merchantPosition.x,camera.position.z-merchantPosition.z)<4)openMerchant();else if(Math.hypot(camera.position.x-35,camera.position.z+30)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}}if(action==='skills')toggleSkillPanel();});});
+mobileControls.querySelectorAll('button').forEach(btn=>{btn.addEventListener('pointerdown',e=>{e.preventDefault();if(btn.dataset.action==='jump'&&started)keys.Space=true;});btn.addEventListener('pointerup',()=>{if(btn.dataset.action==='jump')keys.Space=false;});btn.addEventListener('pointercancel',()=>{if(btn.dataset.action==='jump')keys.Space=false;});btn.addEventListener('click',()=>{if(!started)return;const action=btn.dataset.action;if(action==='attack')attack();if(action==='sprint'){mobileSprint=!mobileSprint;btn.classList.toggle('active',mobileSprint);}if(action==='interact'){if(networkActive&&((networkHost&&remoteDowned)||(!networkHost&&hostDowned))&&remotePlayerTarget&&Math.hypot(camera.position.x-remotePlayerTarget.position.x,camera.position.z-remotePlayerTarget.position.z)<3.6){tryRevive();}else if(Math.hypot(camera.position.x-merchantPosition.x,camera.position.z-merchantPosition.z)<4)openMerchant();else if(Math.hypot(camera.position.x-35,camera.position.z+30)<5){gateOpen=!gateOpen;gateTarget=gateOpen?Math.PI/2:0;}}if(action==='skills')toggleSkillPanel();});});
 
 // Fast grid A* navigation. Static camp geometry is rasterized once, not checked per search node.
 const NAV_CELL=1.5,NAV_COUNT=Math.ceil(size/NAV_CELL),NAV_BLOCKED=new Uint8Array(NAV_COUNT*NAV_COUNT);
@@ -1227,7 +1251,7 @@ function animate(now){
   const sprinting=!!keys.ShiftLeft||!!keys.ShiftRight||mobileSprint;
   const moveSpeed=crouching?2.45:(sprinting?8.2:5.2);
   const oldX=camera.position.x,oldZ=camera.position.z;
-  camera.position.addScaledVector(move,moveSpeed*dt);
+  if(!playerDowned)camera.position.addScaledVector(move,moveSpeed*dt);
   // Keep the player outside camp walls, towers, tents and supply crates.
   const playerRadius=.42;
   for(const wall of campBarriers){
@@ -1272,14 +1296,14 @@ function animate(now){
    }
   }
   const ladderSurface=activeLadder?THREE.MathUtils.lerp(activeLadder.base,activeLadder.deckY,climbProgress):heightAt(camera.position.x,camera.position.z);
-  camera.position.y=ladderSurface+(crouching?1.05:1.7)+jumpHeight;
+  camera.position.y=ladderSurface+(playerDowned?.62:(crouching?1.05:1.7))+jumpHeight;
   camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
   for(let i=bloodParticles.length-1;i>=0;i--){const p=bloodParticles[i];p.life-=dt;p.velocity.y-=7*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.scale.multiplyScalar(Math.max(0,1-dt*1.5));if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();bloodParticles.splice(i,1);}}
   damageCooldown-=dt;remoteDamageCooldown=Math.max(0,remoteDamageCooldown-dt);
   if(!networkActive||networkHost){
   for(const enemy of goblins){
    const p=enemy.mesh.position;
-   const targetIsRemote=networkActive&&remotePlayerTarget&&remoteHealth>0&&Math.hypot(remotePlayerTarget.position.x-p.x,remotePlayerTarget.position.z-p.z)<Math.hypot(camera.position.x-p.x,camera.position.z-p.z);
+   const targetIsRemote=networkActive&&remotePlayerTarget&&remoteHealth>0&&(playerDowned||Math.hypot(remotePlayerTarget.position.x-p.x,remotePlayerTarget.position.z-p.z)<Math.hypot(camera.position.x-p.x,camera.position.z-p.z));
    const enemyTarget=targetIsRemote?remotePlayerTarget.position:camera.position;
    const dx=enemyTarget.x-p.x,dz=enemyTarget.z-p.z,dist=Math.hypot(dx,dz);
    enemy.pathTimer-=dt;
@@ -1371,7 +1395,7 @@ function animate(now){
      enemy.attackHit=true;
      if(targetIsRemote){
       if(remoteDamageCooldown<=0){networkSend({type:'damage',amount:enemy.damage});remoteDamageCooldown=.65;}
-     }else if(damageCooldown<=0){
+     }else if(!playerDowned&&damageCooldown<=0){
       health=Math.max(0,health-enemy.damage);damageCooldown=.65;updateHealthHud();
       sound(88,.2,'square',.025,-48);sound(165,.12,'sawtooth',.012,-90);
       document.querySelector('#hurt').style.opacity='.22';
@@ -1426,21 +1450,32 @@ function animate(now){
    }
   }
   }
-  if(health===0){if(networkActive&&networkHost)networkSend({type:'gameover'});started=false;document.exitPointerLock?.();intro.style.display='flex';intro.querySelector('h1').textContent='ТЫ ПАЛ';intro.querySelectorAll('p')[0].textContent='Гоблины оказались сильнее.';startBtn.textContent='ЗАНОВО';startBtn.onclick=()=>location.reload();}
+  if(health<=0&&!playerDowned){
+  if(networkActive){playerDowned=true;setNetworkStatus('ТЫ ПОВЕРЖЕН — ЖДИ, ПОКА ТЕБЯ ПОДНИМУТ');}
+  else{started=false;document.exitPointerLock?.();intro.style.display='flex';intro.querySelector('h1').textContent='ТЫ ПАЛ';intro.querySelectorAll('p')[0].textContent='Гоблины оказались сильнее.';startBtn.textContent='ЗАНОВО';startBtn.onclick=()=>location.reload();}
+ }
+ if(networkActive&&networkHost&&playerDowned&&remoteDowned){networkSend({type:'gameover'});started=false;document.exitPointerLock?.();intro.style.display='flex';intro.querySelector('h1').textContent='ОТРЯД УНИЧТОЖЕН';intro.querySelectorAll('p')[0].textContent='Оба игрока пали.';startBtn.textContent='ЗАНОВО';startBtn.onclick=()=>location.reload();}
  }
  if(networkActive){
   networkSendTimer-=dt;
   if(networkSendTimer<=0){
    networkSendTimer=networkHost?.09:.045;
    if(networkHost){
-    if(networkConnection?.open)networkSend({type:'snapshot',player:{x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw,health},wave,xp,gold,enemies:goblins.map(e=>({id:e.netId,x:e.mesh.position.x,y:e.mesh.position.y,z:e.mesh.position.z,yaw:e.mesh.rotation.y,hp:e.hp,brute:!!e.isBrute,archer:!!e.isArcher}))});
+    if(networkConnection?.open)networkSend({type:'snapshot',player:{x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw,health},ally:{health:remoteHealth},wave,xp,gold,enemies:goblins.map(e=>({id:e.netId,x:e.mesh.position.x,y:e.mesh.position.y,z:e.mesh.position.z,yaw:e.mesh.rotation.y,hp:e.hp,brute:!!e.isBrute,archer:!!e.isArcher}))});
    }else networkSend({type:'player',x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw,health});
   }
  }
  if(remoteAvatar&&remotePlayerTarget){
   remoteAvatar.position.lerp(remotePlayerTarget.position,Math.min(1,dt*11));
   remoteAvatar.rotation.y=THREE.MathUtils.lerp(remoteAvatar.rotation.y,remotePlayerTarget.yaw,Math.min(1,dt*10));
+  const allyIsDown=networkHost?remoteDowned:hostDowned;
+  remoteAvatar.rotation.z=THREE.MathUtils.lerp(remoteAvatar.rotation.z,allyIsDown?1.15:0,Math.min(1,dt*5));
  }
+ if(networkActive&&remotePlayerTarget){
+  const allyDown=networkHost?remoteDowned:hostDowned;
+  const near=Math.hypot(camera.position.x-remotePlayerTarget.position.x,camera.position.z-remotePlayerTarget.position.z)<3.6;
+  revivePrompt.style.display=allyDown&&near&&!playerDowned?'block':'none';
+ }else revivePrompt.style.display='none';
  if(networkActive&&!networkHost){
   for(const enemy of goblins){if(enemy.netTarget){enemy.mesh.position.lerp(enemy.netTarget,Math.min(1,dt*14));enemy.mesh.rotation.y=THREE.MathUtils.lerp(enemy.mesh.rotation.y,enemy.netYaw||0,Math.min(1,dt*12));}}
  }
