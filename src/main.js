@@ -986,6 +986,10 @@ function attachNetworkConnection(conn,hostSide){
    remoteHealth=Number.isFinite(packet.health)?packet.health:100;
   }
   if(hostSide&&packet.type==='attack')applyRemoteAttack(packet);
+  if(!hostSide&&packet.type==='damage'){
+   health=Math.max(0,health-(Number(packet.amount)||0));updateHealthHud();sound(115,.12,'square',.035,-50);
+   document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);
+  }
   if(!hostSide&&packet.type==='snapshot'){
    if(packet.player){remotePlayerTarget={position:new THREE.Vector3(packet.player.x,heightAt(packet.player.x,packet.player.z),packet.player.z),yaw:packet.player.yaw||0};}
    wave=packet.wave??wave;xp=packet.xp??xp;gold=packet.gold??gold;updateProgressHud();
@@ -995,7 +999,7 @@ function attachNetworkConnection(conn,hostSide){
  conn.on('close',()=>{networkActive=false;setNetworkStatus('Друг отключился. Можно продолжить в одиночку.');if(remoteAvatar){scene.remove(remoteAvatar);remoteAvatar=null;}});
  conn.on('error',error=>setNetworkStatus('Ошибка соединения: '+error.message));
 }
-let remoteHealth=100;
+let remoteHealth=100,remoteDamageCooldown=0;
 function syncNetworkEnemies(states){
  const keep=new Set();
  for(const state of states){
@@ -1194,8 +1198,10 @@ function animate(now){
   }
   for(let i=enemyArrowProjectiles.length-1;i>=0;i--){
    const shot=enemyArrowProjectiles[i];shot.mesh.position.addScaledVector(shot.velocity,dt);shot.life-=dt;
-   if(shot.mesh.position.distanceTo(new THREE.Vector3(camera.position.x,camera.position.y-.45,camera.position.z))<.72){
-    if(damageCooldown<=0){health=Math.max(0,health-shot.damage);damageCooldown=.65;sound(115,.12,'square',.035,-50);document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);updateHealthHud();}
+   const impactTarget=shot.targetRemote&&remotePlayerTarget?remotePlayerTarget.position.clone().add(new THREE.Vector3(0,1.25,0)):new THREE.Vector3(camera.position.x,camera.position.y-.45,camera.position.z);
+   if(shot.mesh.position.distanceTo(impactTarget)<.72){
+    if(shot.targetRemote){networkSend({type:'damage',amount:shot.damage});}
+    else if(damageCooldown<=0){health=Math.max(0,health-shot.damage);damageCooldown=.65;sound(115,.12,'square',.035,-50);document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);updateHealthHud();}
     shot.life=0;
    }
    if(shot.life<=0){scene.remove(shot.mesh);shot.mesh.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});enemyArrowProjectiles.splice(i,1);}
@@ -1258,18 +1264,21 @@ function animate(now){
   camera.position.y=ladderSurface+(crouching?1.05:1.7)+jumpHeight;
   camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
   for(let i=bloodParticles.length-1;i>=0;i--){const p=bloodParticles[i];p.life-=dt;p.velocity.y-=7*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.scale.multiplyScalar(Math.max(0,1-dt*1.5));if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();bloodParticles.splice(i,1);}}
-  damageCooldown-=dt;
+  damageCooldown-=dt;remoteDamageCooldown=Math.max(0,remoteDamageCooldown-dt);
   if(!networkActive||networkHost){
   for(const enemy of goblins){
-   const p=enemy.mesh.position;const dx=camera.position.x-p.x,dz=camera.position.z-p.z;const dist=Math.hypot(dx,dz);
+   const p=enemy.mesh.position;
+   const targetIsRemote=networkActive&&remotePlayerTarget&&remoteHealth>0&&Math.hypot(remotePlayerTarget.position.x-p.x,remotePlayerTarget.position.z-p.z)<Math.hypot(enemyTarget.x-p.x,enemyTarget.z-p.z);
+   const enemyTarget=targetIsRemote?remotePlayerTarget.position:camera.position;
+   const dx=enemyTarget.x-p.x,dz=enemyTarget.z-p.z,dist=Math.hypot(dx,dz);
    enemy.pathTimer-=dt;
-   if(enemy.pathTimer<=0||Math.hypot(camera.position.x-enemy.pathTargetX,camera.position.z-enemy.pathTargetZ)>3.5||(!enemy.path.length&&dist>(enemy.isArcher?11:enemy.attackRange+1))){
-    enemy.path=findGoblinPath(p.x,p.z,camera.position.x,camera.position.z,enemy.radius+.25);
-    enemy.pathTimer=1.15+Math.random()*.45;enemy.pathTargetX=camera.position.x;enemy.pathTargetZ=camera.position.z;
+   if(enemy.pathTimer<=0||Math.hypot(enemyTarget.x-enemy.pathTargetX,enemyTarget.z-enemy.pathTargetZ)>3.5||(!enemy.path.length&&dist>(enemy.isArcher?11:enemy.attackRange+1))){
+    enemy.path=findGoblinPath(p.x,p.z,enemyTarget.x,enemyTarget.z,enemy.radius+.25);
+    enemy.pathTimer=1.15+Math.random()*.45;enemy.pathTargetX=enemyTarget.x;enemy.pathTargetZ=enemyTarget.z;
    }
-   let target=enemy.path.length?enemy.path[0]:{x:camera.position.x,z:camera.position.z};
+   let target=enemy.path.length?enemy.path[0]:{x:enemyTarget.x,z:enemyTarget.z};
    let mdx=target.x-p.x,mdz=target.z-p.z,md=Math.hypot(mdx,mdz);
-   if(md<.75&&enemy.path.length){enemy.path.shift();target=enemy.path[0]||{x:camera.position.x,z:camera.position.z};mdx=target.x-p.x;mdz=target.z-p.z;md=Math.hypot(mdx,mdz);}
+   if(md<.75&&enemy.path.length){enemy.path.shift();target=enemy.path[0]||{x:enemyTarget.x,z:enemyTarget.z};mdx=target.x-p.x;mdz=target.z-p.z;md=Math.hypot(mdx,mdz);}
    const gateDistance=Math.hypot(p.x+35,p.z+18);
    if(gateDistance<4.2&&!gateOpen){gateOpen=true;gateTarget=1.35;}
    const moving=enemy.isArcher?(dist>11||dist<7):dist>1.3;
@@ -1320,7 +1329,7 @@ function animate(now){
      if(t>.72&&!enemy.attackHit){
       enemy.attackHit=true;
       const origin=new THREE.Vector3(p.x,p.y+1.18,p.z);
-      const target=new THREE.Vector3(camera.position.x,camera.position.y-.45,camera.position.z);
+      const target=new THREE.Vector3(enemyTarget.x,targetIsRemote?enemyTarget.y+1.25:camera.position.y-.45,enemyTarget.z);
       const direction=target.sub(origin).normalize();
       const arrow=new THREE.Group();
       const shaftMat=new THREE.MeshStandardMaterial({color:0xe0bd78,roughness:.72,emissive:0x39240a});
@@ -1335,7 +1344,7 @@ function animate(now){
        feather.position.set(side*.035,0,.43);feather.rotation.z=side*.16;arrow.add(feather);
       }
       arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),direction);
-      scene.add(arrow);enemyArrowProjectiles.push({mesh:arrow,velocity:direction.multiplyScalar(17),life:2.2,damage:enemy.damage});
+      scene.add(arrow);enemyArrowProjectiles.push({mesh:arrow,velocity:direction.multiplyScalar(17),life:2.2,damage:enemy.damage,targetRemote:targetIsRemote});
       sound(420,.07,'triangle',.018,-180);
      }
     }else{
@@ -1349,12 +1358,13 @@ function animate(now){
     enemy.mesh.rotation.x=-.10*strike;
     if(t>.72&&!enemy.attackHit&&dist<enemy.attackRange+.25){
      enemy.attackHit=true;
-     if(damageCooldown<=0){
-      health=Math.max(0,health-enemy.damage);damageCooldown=.65;
+     if(targetIsRemote){
+      if(remoteDamageCooldown<=0){networkSend({type:'damage',amount:enemy.damage});remoteDamageCooldown=.65;}
+     }else if(damageCooldown<=0){
+      health=Math.max(0,health-enemy.damage);damageCooldown=.65;updateHealthHud();
       sound(88,.2,'square',.025,-48);sound(165,.12,'sawtooth',.012,-90);
       document.querySelector('#hurt').style.opacity='.22';
       setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);
-      document.querySelector('#health').textContent='ЗДОРОВЬЕ: '+health;
      }
     }
     }
