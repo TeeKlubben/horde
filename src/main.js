@@ -1151,9 +1151,17 @@ function animate(now){
       const target=new THREE.Vector3(camera.position.x,camera.position.y-.45,camera.position.z);
       const direction=target.sub(origin).normalize();
       const arrow=new THREE.Group();
-      const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.72,5),new THREE.MeshStandardMaterial({color:0xc2aa76,roughness:1}));
+      const shaftMat=new THREE.MeshStandardMaterial({color:0xe0bd78,roughness:.72,emissive:0x39240a});
+      const tipMat=new THREE.MeshStandardMaterial({color:0xd9e0e5,metalness:.72,roughness:.28,emissive:0x343b42});
+      const featherMat=new THREE.MeshStandardMaterial({color:0xb94a32,roughness:.8,emissive:0x351008});
+      const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,1.02,7),shaftMat);
       shaft.rotation.x=Math.PI/2;arrow.add(shaft);
-      const tip=new THREE.Mesh(new THREE.ConeGeometry(.045,.16,5),metal);tip.rotation.x=-Math.PI/2;tip.position.z=-.42;arrow.add(tip);
+      const tip=new THREE.Mesh(new THREE.ConeGeometry(.065,.22,6),tipMat);tip.rotation.x=-Math.PI/2;tip.position.z=-.61;arrow.add(tip);
+      const collar=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.07,7),tipMat);collar.rotation.x=Math.PI/2;collar.position.z=-.47;arrow.add(collar);
+      for(const side of [-1,1]){
+       const feather=new THREE.Mesh(new THREE.BoxGeometry(.025,.15,.22),featherMat);
+       feather.position.set(side*.035,0,.43);feather.rotation.z=side*.16;arrow.add(feather);
+      }
       arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),direction);
       scene.add(arrow);enemyArrowProjectiles.push({mesh:arrow,velocity:direction.multiplyScalar(17),life:2.2,damage:enemy.damage});
       sound(420,.07,'triangle',.018,-180);
