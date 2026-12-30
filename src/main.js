@@ -1268,7 +1268,7 @@ function animate(now){
   if(!networkActive||networkHost){
   for(const enemy of goblins){
    const p=enemy.mesh.position;
-   const targetIsRemote=networkActive&&remotePlayerTarget&&remoteHealth>0&&Math.hypot(remotePlayerTarget.position.x-p.x,remotePlayerTarget.position.z-p.z)<Math.hypot(enemyTarget.x-p.x,enemyTarget.z-p.z);
+   const targetIsRemote=networkActive&&remotePlayerTarget&&remoteHealth>0&&Math.hypot(remotePlayerTarget.position.x-p.x,remotePlayerTarget.position.z-p.z)<Math.hypot(camera.position.x-p.x,camera.position.z-p.z);
    const enemyTarget=targetIsRemote?remotePlayerTarget.position:camera.position;
    const dx=enemyTarget.x-p.x,dz=enemyTarget.z-p.z,dist=Math.hypot(dx,dz);
    enemy.pathTimer-=dt;
