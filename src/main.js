@@ -28,7 +28,7 @@ function riverDepth(x,z){
 }
 function baseHeightAt(x,z){return Math.sin(x*.16)*.48+Math.cos(z*.19)*.38+Math.sin((x+z)*.11)*.25;}
 function heightAt(x,z){return baseHeightAt(x,z)-riverDepth(x,z);}
-const size=150, segments=300, verts=[], indices=[];
+const size=150, segments=92, verts=[], indices=[];
 for(let iz=0;iz<=segments;iz++) for(let ix=0;ix<=segments;ix++){
  const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
  verts.push(x,heightAt(x,z),z);
@@ -41,16 +41,26 @@ const groundGeo=new THREE.BufferGeometry();groundGeo.setAttribute('position',new
 const groundColors=[];
 for(let iz=0;iz<=segments;iz++)for(let ix=0;ix<=segments;ix++){
  const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
- const shade=.82+.10*Math.sin(x*.31)*Math.cos(z*.27)+.07*Math.sin((x-z)*.73);
- groundColors.push(shade,shade,shade);
+ const patch=Math.sin(x*.24+Math.cos(z*.18))*Math.cos(z*.29+x*.07);
+ const shade=.76+patch*.12+Math.sin((x-z)*.41)*.055;
+ groundColors.push(.72+shade*.25,.78+shade*.22,.62+shade*.12);
 }
 groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(groundColors,3));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();
-const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0x567b43,vertexColors:true,roughness:1,flatShading:true}));ground.receiveShadow=true;scene.add(ground);
+const groundCanvas=document.createElement('canvas');groundCanvas.width=128;groundCanvas.height=128;
+const groundCtx=groundCanvas.getContext('2d');
+groundCtx.fillStyle='#667b3d';groundCtx.fillRect(0,0,128,128);
+for(let i=0;i<420;i++){
+ const x=Math.floor(Math.random()*128/4)*4,y=Math.floor(Math.random()*128/4)*4;
+ groundCtx.fillStyle=['#718747','#586f38','#82904b','#6c7138','#8a8950'][Math.floor(Math.random()*5)];
+ groundCtx.fillRect(x,y,2+Math.floor(Math.random()*5),2+Math.floor(Math.random()*4));
+}
+const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(18,18);groundTexture.magFilter=THREE.NearestFilter;groundTexture.minFilter=THREE.NearestMipmapNearestFilter;groundTexture.anisotropy=1;
+const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,vertexColors:true,roughness:1,flatShading:true}));ground.receiveShadow=true;scene.add(ground);
 
 // scattered grass tufts and stones give the field scale without heavy assets
 const tuftGeo=new THREE.ConeGeometry(.07,.42,3);
 const tuftMat=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1,flatShading:true});
-for(let i=0;i<850;i++){
+for(let i=0;i<280;i++){
  const x=(Math.random()-.5)*size*.9,z=(Math.random()-.5)*size*.9;
  if(Math.abs(z-riverCenterZ(x))<5.35)continue;
  const tuft=new THREE.Mesh(tuftGeo,tuftMat);tuft.position.set(x,heightAt(x,z)+.16,z);tuft.rotation.z=(Math.random()-.5)*.35;tuft.rotation.y=Math.random()*Math.PI;scene.add(tuft);
@@ -253,8 +263,8 @@ function makeGoblin(x,z,isBrute=false){
  const black=new THREE.MeshStandardMaterial({color:0x201c17,roughness:1});
  const mesh=(geo,mat,parent,pos,scale)=>{const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(scale)m.scale.set(...scale);parent.add(m);return m;};
  // Torso, shoulders, belly and a leather belt.
- mesh(new THREE.DodecahedronGeometry(.48,1),dark,g,[0,.91,0],[.82,1.12,.62]);
- mesh(new THREE.SphereGeometry(.32,8,6),bellyMat,g,[0,.88,.285],[1,.9,.72]);
+ mesh(new THREE.DodecahedronGeometry(.48,0),dark,g,[0,.91,0],[.82,1.12,.62]);
+ mesh(new THREE.SphereGeometry(.32,6,4),bellyMat,g,[0,.88,.285],[1,.9,.72]);
  mesh(new THREE.BoxGeometry(.7,.12,.58),leather,g,[0,.53,0]);
  mesh(new THREE.DodecahedronGeometry(.12,0),dark,g,[0,.49,0],[1.5,.75,1.2]);
  // Expressive goblin face based on the hand-drawn concept: broad skull,
@@ -266,7 +276,7 @@ function makeGoblin(x,z,isBrute=false){
  const mouthMat=new THREE.MeshStandardMaterial({color:0x30251d,roughness:1});
  const eyeWhite=new THREE.MeshStandardMaterial({color:0xd9c99a,roughness:1});
  // Wide, slightly flattened cranium and strong square jaw.
- mesh(new THREE.DodecahedronGeometry(.39,1),skin,head,[0,.015,0],[1.12,1.02,.88]);
+ mesh(new THREE.DodecahedronGeometry(.39,0),skin,head,[0,.015,0],[1.12,1.02,.88]);
  mesh(new THREE.BoxGeometry(.49,.25,.35),skin,head,[0,-.22,.105]);
  mesh(new THREE.DodecahedronGeometry(.22,0),noseMat,head,[0,-.17,.26],[1.2,.55,.72]);
  // Swept pointed ears, with darker inner planes.
@@ -278,8 +288,8 @@ function makeGoblin(x,z,isBrute=false){
  }
  // Deep-set, narrow eyes; pupils look straight ahead.
  for(const side of [-1,1]){
-  mesh(new THREE.SphereGeometry(.105,8,6),faceShadow,head,[side*.17,.055,.292],[1.35,.78,.42]);
-  mesh(new THREE.SphereGeometry(.071,8,6),eyeWhite,head,[side*.17,.045,.326],[1.3,.72,.4]);
+  mesh(new THREE.SphereGeometry(.105,6,4),faceShadow,head,[side*.17,.055,.292],[1.35,.78,.42]);
+  mesh(new THREE.SphereGeometry(.071,6,4),eyeWhite,head,[side*.17,.045,.326],[1.3,.72,.4]);
   mesh(new THREE.SphereGeometry(.038,7,5),eye,head,[side*.16,.04,.354],[.8,1,.5]);
   mesh(new THREE.SphereGeometry(.021,6,5),black,head,[side*.16,.04,.37],[.8,1,.5]);
   // Thick, sharply slanted eyebrows give the characteristic scowl.
