@@ -2,23 +2,25 @@ import * as THREE from 'three';
 import './style.css';
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8e9b80);
-scene.fog = new THREE.Fog(0x8e9b80, 17, 76);
+scene.background = new THREE.Color(0xa9b99a);
+scene.fog = new THREE.Fog(0xa9b99a, 38, 125);
 
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 180);
 camera.position.set(0, 1.7, 8);
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 0.72));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.BasicShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.querySelector('#app').prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xc9d7bd, 0x39402d, 1.35));
+scene.add(new THREE.HemisphereLight(0xdce9c8, 0x4b4932, 1.7));
+const fillLight = new THREE.DirectionalLight(0xc3d8ff, 0.55); fillLight.position.set(20, 12, -18); scene.add(fillLight);
 const sun = new THREE.DirectionalLight(0xffd69a, 2.55);
-sun.position.set(-18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(768,768); sun.shadow.bias = -0.00035; scene.add(sun);
+sun.position.set(-18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias = -0.00035; scene.add(sun);
 
 function riverCenterZ(x){return -8+5*Math.sin(x*.04)+2*Math.sin(x*.11);}
 function riverDepth(x,z){
@@ -28,7 +30,7 @@ function riverDepth(x,z){
 }
 function baseHeightAt(x,z){return Math.sin(x*.16)*.48+Math.cos(z*.19)*.38+Math.sin((x+z)*.11)*.25;}
 function heightAt(x,z){return baseHeightAt(x,z)-riverDepth(x,z);}
-const size=150, segments=132, verts=[], indices=[];
+const size=150, segments=210, verts=[], indices=[];
 for(let iz=0;iz<=segments;iz++) for(let ix=0;ix<=segments;ix++){
  const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
  verts.push(x,heightAt(x,z),z);
@@ -46,15 +48,17 @@ for(let iz=0;iz<=segments;iz++)for(let ix=0;ix<=segments;ix++){
  groundColors.push(.72+shade*.25,.78+shade*.22,.62+shade*.12);
 }
 groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(groundColors,3));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();
-const groundCanvas=document.createElement('canvas');groundCanvas.width=128;groundCanvas.height=128;
+const groundCanvas=document.createElement('canvas');groundCanvas.width=512;groundCanvas.height=512;
 const groundCtx=groundCanvas.getContext('2d');
-groundCtx.fillStyle='#667b3d';groundCtx.fillRect(0,0,128,128);
-for(let i=0;i<420;i++){
- const x=Math.floor(Math.random()*128/4)*4,y=Math.floor(Math.random()*128/4)*4;
- groundCtx.fillStyle=['#718747','#586f38','#82904b','#6c7138','#8a8950'][Math.floor(Math.random()*5)];
- groundCtx.fillRect(x,y,2+Math.floor(Math.random()*5),2+Math.floor(Math.random()*4));
+groundCtx.fillStyle='#667b3d';groundCtx.fillRect(0,0,512,512);
+for(let i=0;i<2400;i++){
+ const x=Math.random()*512,y=Math.random()*512,r=1.5+Math.random()*7;
+ groundCtx.globalAlpha=.12+Math.random()*.2;
+ groundCtx.fillStyle=['#a2a46a','#71894a','#465f35','#c0ad70','#7c8e50'][Math.floor(Math.random()*5)];
+ groundCtx.beginPath();groundCtx.ellipse(x,y,r,r*(.35+Math.random()*.8),Math.random()*Math.PI,0,Math.PI*2);groundCtx.fill();
 }
-const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(18,18);groundTexture.magFilter=THREE.NearestFilter;groundTexture.minFilter=THREE.NearestMipmapNearestFilter;groundTexture.anisotropy=1;
+groundCtx.globalAlpha=1;
+const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(13,13);groundTexture.magFilter=THREE.LinearFilter;groundTexture.minFilter=THREE.LinearMipmapLinearFilter;groundTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
 const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,vertexColors:true,roughness:1,flatShading:false}));ground.receiveShadow=true;scene.add(ground);
 
 // scattered grass tufts and stones give the field scale without heavy assets
