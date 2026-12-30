@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import './style.css';
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xa9b99a);
-scene.fog = new THREE.Fog(0xb4c49b, 58, 155);
+scene.background = new THREE.Color(0x87c9f2);
+scene.fog = new THREE.Fog(0x9bd5f4, 105, 190);
 
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 180);
 camera.position.set(0, 1.7, 8);
@@ -21,6 +21,20 @@ scene.add(new THREE.HemisphereLight(0xe6f0d7, 0x55452f, 1.9));
 const fillLight = new THREE.DirectionalLight(0xc3d8ff, 0.55); fillLight.position.set(20, 12, -18); scene.add(fillLight);
 const sun = new THREE.DirectionalLight(0xffe0ad, 2.8);
 sun.position.set(-18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-0.00025;sun.shadow.normalBias=.025;scene.add(sun);
+
+// Visible sun disc and a soft halo in the clear daytime sky.
+const sunDisc = new THREE.Mesh(
+ new THREE.SphereGeometry(3.2, 24, 16),
+ new THREE.MeshBasicMaterial({ color: 0xfff1bd, fog: false })
+);
+sunDisc.position.set(-72, 58, -112);
+scene.add(sunDisc);
+const sunHalo = new THREE.Mesh(
+ new THREE.SphereGeometry(5.8, 24, 16),
+ new THREE.MeshBasicMaterial({ color: 0xffe6a3, transparent: true, opacity: .2, depthWrite: false, fog: false })
+);
+sunHalo.position.copy(sunDisc.position);
+scene.add(sunHalo);
 
 function riverCenterZ(x){return -8+5*Math.sin(x*.04)+2*Math.sin(x*.11);}
 function riverDepth(x,z){
