@@ -407,11 +407,26 @@ function makeSkeletonArcher(x,z){
   legs.push({hip,knee,side});
  }
  // Curved wooden bow held in the left hand.
- const bow=new THREE.Group();bow.position.set(-.42,.98,.18);g.add(bow);
+ const bow=new THREE.Group();bow.position.set(-.49,1.08,.30);g.add(bow);
  const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-.43,0),new THREE.Vector3(-.2,-.25,0),new THREE.Vector3(-.24,0,0),new THREE.Vector3(-.2,.25,0),new THREE.Vector3(0,.43,0)]);
  part(new THREE.TubeGeometry(curve,18,.035,5,false),leather,bow,[0,0,0]);
  const string=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-.43,.01),new THREE.Vector3(0,0,.01),new THREE.Vector3(0,.43,.01)]);
  bow.add(new THREE.Line(string,new THREE.LineBasicMaterial({color:0xe5d9bb})));
+ // Resting archer pose: the left hand reaches across to the bow grip;
+ // the right hand stays close to the chest, ready to draw the string.
+ arms[0].shoulder.rotation.z=-.48;
+ arms[0].shoulder.rotation.x=-.18;
+ arms[0].elbow.rotation.z=1.05;
+ arms[0].elbow.rotation.x=-.12;
+ arms[1].shoulder.rotation.z=.42;
+ arms[1].shoulder.rotation.x=-.12;
+ arms[1].elbow.rotation.z=-.72;
+ // A small bony grip around the bow handle makes the contact read clearly.
+ const bowHand=part(new THREE.SphereGeometry(.09,8,6),boneLight,g,[-.49,1.08,.39],[.82,.78,.72]);
+ for(let f=0;f<3;f++){
+  const finger=part(new THREE.CapsuleGeometry(.022,.11,3,5),boneLight,g,[-.55+f*.045,1.04,.45]);
+  finger.rotation.z=.25;
+ }
  const quiver=part(new THREE.CylinderGeometry(.095,.12,.55,7),leather,g,[.28,1.22,-.27]);quiver.rotation.z=-.22;
  for(let i=0;i<3;i++){const shaft=part(new THREE.CylinderGeometry(.012,.012,.7,5),boneLight,g,[.25+i*.045,1.53,-.27]);shaft.rotation.z=-.08;}
  g.position.set(x,heightAt(x,z),z);
@@ -1142,10 +1157,12 @@ function animate(now){
     const t=1-enemy.attackTime/enemy.attackDuration;
     if(enemy.isArcher){
      const draw=Math.sin(Math.min(1,t/.72)*Math.PI*.5);
-     enemy.arms[0].shoulder.rotation.x=-.25-.8*draw;
-     enemy.arms[0].shoulder.rotation.z=.42;
-     enemy.arms[1].shoulder.rotation.x=-.45-.25*draw;
-     enemy.arms[1].shoulder.rotation.z=-.18;
+     enemy.arms[0].shoulder.rotation.x=-.18-.25*draw;
+     enemy.arms[0].shoulder.rotation.z=-.48;
+     enemy.arms[0].elbow.rotation.z=1.05;
+     enemy.arms[1].shoulder.rotation.x=-.12-.35*draw;
+     enemy.arms[1].shoulder.rotation.z=.42-.08*draw;
+     enemy.arms[1].elbow.rotation.z=-.72-.45*draw;
      enemy.head.rotation.x=-.08*draw;
      if(t>.72&&!enemy.attackHit){
       enemy.attackHit=true;
