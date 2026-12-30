@@ -363,6 +363,64 @@ buildMilitaryCamp();
  }
 }
 
+// Skeletal archers keep their distance and fire physical arrows at the player.
+function makeSkeletonArcher(x,z){
+ const g=new THREE.Group();
+ const bone=new THREE.MeshStandardMaterial({color:0xd8cfad,roughness:.92});
+ const boneLight=new THREE.MeshStandardMaterial({color:0xf0e6c8,roughness:.85});
+ const dark=new THREE.MeshStandardMaterial({color:0x28251f,roughness:1});
+ const leather=new THREE.MeshStandardMaterial({color:0x55402b,roughness:1});
+ const metal=new THREE.MeshStandardMaterial({color:0x77766b,metalness:.45,roughness:.65});
+ const part=(geo,mat,parent,pos,scale)=>{const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(scale)m.scale.set(...scale);parent.add(m);return m;};
+ part(new THREE.CapsuleGeometry(.22,.48,4,7),bone,g,[0,.91,0],[.9,1,.65]);
+ // Rib cage and spine.
+ for(let i=0;i<4;i++){
+  const rib=new THREE.Mesh(new THREE.TorusGeometry(.23-i*.012,.035,5,12,Math.PI),boneLight);
+  rib.position.set(0,1.15-i*.16,.08);rib.rotation.z=Math.PI;g.add(rib);
+ }
+ part(new THREE.CylinderGeometry(.045,.055,.62,6),bone,g,[0,.98,-.015]);
+ const head=new THREE.Group();head.position.set(0,1.58,.015);g.add(head);
+ part(new THREE.SphereGeometry(.29,12,10),boneLight,head,[0,0,0],[1,.94,.86]);
+ part(new THREE.BoxGeometry(.31,.2,.3),bone,head,[0,-.19,.075]);
+ part(new THREE.ConeGeometry(.075,.22,5),bone,head,[0,-.08,.27]);
+ for(const side of [-1,1]){
+  part(new THREE.SphereGeometry(.095,8,6),dark,head,[side*.115,.015,.235],[1,.85,.55]);
+  part(new THREE.SphereGeometry(.035,7,5),new THREE.MeshBasicMaterial({color:0xff9a42}),head,[side*.115,.015,.27]);
+  part(new THREE.ConeGeometry(.09,.28,4),bone,g,[side*.32,1.58,0],[1,.55,.55]).rotation.z=-side*.9;
+ }
+ const arms=[];
+ for(const side of [-1,1]){
+  const shoulder=new THREE.Group();shoulder.position.set(side*.28,1.32,0);g.add(shoulder);
+  part(new THREE.CapsuleGeometry(.075,.31,3,5),bone,shoulder,[0,-.2,0]);
+  const elbow=new THREE.Group();elbow.position.set(0,-.38,0);shoulder.add(elbow);
+  part(new THREE.CapsuleGeometry(.065,.29,3,5),boneLight,elbow,[0,-.18,.015]);
+  part(new THREE.SphereGeometry(.085,7,5),bone,elbow,[0,-.35,.04]);
+  arms.push({shoulder,elbow,side});
+ }
+ const legs=[];
+ for(const side of [-1,1]){
+  const hip=new THREE.Group();hip.position.set(side*.14,.55,0);g.add(hip);
+  part(new THREE.CapsuleGeometry(.085,.3,3,5),bone,hip,[0,-.18,0]);
+  const knee=new THREE.Group();knee.position.set(0,-.36,0);hip.add(knee);
+  part(new THREE.CapsuleGeometry(.07,.28,3,5),boneLight,knee,[0,-.17,.02]);
+  part(new THREE.BoxGeometry(.17,.1,.28),leather,knee,[0,-.33,.1]);
+  legs.push({hip,knee,side});
+ }
+ // Curved wooden bow held in the left hand.
+ const bow=new THREE.Group();bow.position.set(-.42,.98,.18);g.add(bow);
+ const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-.43,0),new THREE.Vector3(-.2,-.25,0),new THREE.Vector3(-.24,0,0),new THREE.Vector3(-.2,.25,0),new THREE.Vector3(0,.43,0)]);
+ part(new THREE.TubeGeometry(curve,18,.035,5,false),leather,bow,[0,0,0]);
+ const string=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-.43,.01),new THREE.Vector3(0,0,.01),new THREE.Vector3(0,.43,.01)]);
+ bow.add(new THREE.Line(string,new THREE.LineBasicMaterial({color:0xe5d9bb})));
+ const quiver=part(new THREE.CylinderGeometry(.095,.12,.55,7),leather,g,[.28,1.22,-.27]);quiver.rotation.z=-.22;
+ for(let i=0;i<3;i++){const shaft=part(new THREE.CylinderGeometry(.012,.012,.7,5),boneLight,g,[.25+i*.045,1.53,-.27]);shaft.rotation.z=-.08;}
+ g.position.set(x,heightAt(x,z),z);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ scene.add(g);
+ goblins.push({mesh:g,head,arms,legs,isBrute:false,isArcher:true,radius:.4,xp:45,gold:9,damage:12,attackRange:16,attackDuration:1.05,speed:2.05,phase:Math.random()*6,hp:4,attackCooldown:1.2+Math.random(),attackTime:0,attackHit:false,attackSide:-1,stepTimer:Math.random()*.5,growlTimer:99,path:[],pathTimer:0,pathTargetX:Infinity,pathTargetZ:Infinity});
+}
+const enemyArrowProjectiles=[];
+
 // Fully articulated low-poly goblins with walking and attack animations.
 const goblins=[];
 function makeGoblin(x,z,isBrute=false){
@@ -505,14 +563,17 @@ function updateProgressHud(){
 function spawnWave(){
  const count=10+(wave-1)*4;
  const bruteCount=Math.max(1,Math.floor(count/7));
+ const archerCount=Math.max(1,Math.floor(count/9));
  const bruteStart=Math.floor(Math.random()*count);
+ const archerStart=(bruteStart+bruteCount+Math.floor(Math.random()*Math.max(1,count-bruteCount)))%count;
  for(let i=0;i<count;i++){
   const a=(i/count)*Math.PI*2+(Math.random()-.5)*.35;
   const r=15+Math.random()*9;
   const x=THREE.MathUtils.clamp(camera.position.x+Math.cos(a)*r,-size/2+4,size/2-4);
   const z=THREE.MathUtils.clamp(camera.position.z+Math.sin(a)*r,-size/2+4,size/2-4);
   const isBrute=((i-bruteStart+count)%count)<bruteCount;
-  makeGoblin(x,z,isBrute);
+  const isArcher=!isBrute&&((i-archerStart+count)%count)<archerCount;
+  if(isArcher)makeSkeletonArcher(x,z);else makeGoblin(x,z,isBrute);
  }
  updateProgressHud();
  messageEl.textContent='ВОЛНА '+wave+' · '+count+' ГОБЛИНОВ';
@@ -956,6 +1017,14 @@ function animate(now){
    }
    if(shot.life<=0){scene.remove(shot.mesh);shot.mesh.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});arrowProjectiles.splice(i,1);}
   }
+  for(let i=enemyArrowProjectiles.length-1;i>=0;i--){
+   const shot=enemyArrowProjectiles[i];shot.mesh.position.addScaledVector(shot.velocity,dt);shot.life-=dt;
+   if(shot.mesh.position.distanceTo(new THREE.Vector3(camera.position.x,camera.position.y-.45,camera.position.z))<.72){
+    if(damageCooldown<=0){health=Math.max(0,health-shot.damage);damageCooldown=.65;sound(115,.12,'square',.035,-50);document.querySelector('#hurt').style.opacity='.22';setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);document.querySelector('#health').textContent='ЗДОРОВЬЕ: '+health;}
+    shot.life=0;
+   }
+   if(shot.life<=0){scene.remove(shot.mesh);shot.mesh.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});enemyArrowProjectiles.splice(i,1);}
+  }
   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
   const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
   const move=new THREE.Vector3();
@@ -1018,7 +1087,7 @@ function animate(now){
   for(const enemy of goblins){
    const p=enemy.mesh.position;const dx=camera.position.x-p.x,dz=camera.position.z-p.z;const dist=Math.hypot(dx,dz);
    enemy.pathTimer-=dt;
-   if(enemy.pathTimer<=0||Math.hypot(camera.position.x-enemy.pathTargetX,camera.position.z-enemy.pathTargetZ)>3.5||(!enemy.path.length&&dist>enemy.attackRange+1)){
+   if(enemy.pathTimer<=0||Math.hypot(camera.position.x-enemy.pathTargetX,camera.position.z-enemy.pathTargetZ)>3.5||(!enemy.path.length&&dist>(enemy.isArcher?11:enemy.attackRange+1))){
     enemy.path=findGoblinPath(p.x,p.z,camera.position.x,camera.position.z,enemy.radius+.25);
     enemy.pathTimer=1.15+Math.random()*.45;enemy.pathTargetX=camera.position.x;enemy.pathTargetZ=camera.position.z;
    }
@@ -1027,8 +1096,11 @@ function animate(now){
    if(md<.75&&enemy.path.length){enemy.path.shift();target=enemy.path[0]||{x:camera.position.x,z:camera.position.z};mdx=target.x-p.x;mdz=target.z-p.z;md=Math.hypot(mdx,mdz);}
    const gateDistance=Math.hypot(p.x+35,p.z+18);
    if(gateDistance<4.2&&!gateOpen){gateOpen=true;gateTarget=1.35;}
-   const moving=dist>1.3;
-   if(moving&&md>.001){
+   const moving=enemy.isArcher?(dist>11||dist<7):dist>1.3;
+   if(moving&&enemy.isArcher&&dist<7){
+    const step=Math.min(enemy.speed*dt,7-dist);
+    p.x-=dx/dist*step;p.z-=dz/dist*step;
+   }else if(moving&&md>.001){
     const step=Math.min(enemy.speed*dt,md);
     p.x+=mdx/md*step;p.z+=mdz/md*step;
     // Final physical separation prevents tunnelling through camp walls.
@@ -1051,21 +1123,42 @@ function animate(now){
    enemy.attackCooldown-=dt;
    if(dist<enemy.attackRange&&enemy.attackCooldown<=0&&enemy.attackTime<=0){
     enemy.attackTime=enemy.attackDuration;enemy.attackHit=false;enemy.attackSide=Math.random()<.5?-1:1;enemy.attackCooldown=1.15+Math.random()*.35;
-    if(dist<9)goblinGrowl(true);
+    if(dist<9&&!enemy.isArcher)goblinGrowl(true);
    }
    enemy.stepTimer-=dt;
    if(moving&&dist<8&&enemy.stepTimer<=0){
-    goblinFootstep();
+    if(!enemy.isArcher)goblinFootstep();
     enemy.stepTimer=.42+Math.random()*.18;
    }
    enemy.growlTimer-=dt;
-   if(dist<11&&enemy.growlTimer<=0){
+   if(!enemy.isArcher&&dist<11&&enemy.growlTimer<=0){
     goblinGrowl(false);
     enemy.growlTimer=3.2+Math.random()*5.5;
    }
    if(enemy.attackTime>0){
     enemy.attackTime=Math.max(0,enemy.attackTime-dt);
     const t=1-enemy.attackTime/enemy.attackDuration;
+    if(enemy.isArcher){
+     const draw=Math.sin(Math.min(1,t/.72)*Math.PI*.5);
+     enemy.arms[0].shoulder.rotation.x=-.25-.8*draw;
+     enemy.arms[0].shoulder.rotation.z=.42;
+     enemy.arms[1].shoulder.rotation.x=-.45-.25*draw;
+     enemy.arms[1].shoulder.rotation.z=-.18;
+     enemy.head.rotation.x=-.08*draw;
+     if(t>.72&&!enemy.attackHit){
+      enemy.attackHit=true;
+      const origin=new THREE.Vector3(p.x,p.y+1.18,p.z);
+      const target=new THREE.Vector3(camera.position.x,camera.position.y-.45,camera.position.z);
+      const direction=target.sub(origin).normalize();
+      const arrow=new THREE.Group();
+      const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.72,5),new THREE.MeshStandardMaterial({color:0xc2aa76,roughness:1}));
+      shaft.rotation.x=Math.PI/2;arrow.add(shaft);
+      const tip=new THREE.Mesh(new THREE.ConeGeometry(.045,.16,5),metal);tip.rotation.x=-Math.PI/2;tip.position.z=-.42;arrow.add(tip);
+      arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),direction);
+      scene.add(arrow);enemyArrowProjectiles.push({mesh:arrow,velocity:direction.multiplyScalar(17),life:2.2,damage:enemy.damage});
+      sound(420,.07,'triangle',.018,-180);
+     }
+    }else{
     const wind=Math.sin(Math.min(1,t/.42)*Math.PI*.5);
     const strike=Math.sin(Math.max(0,Math.min(1,(t-.42)/.38))*Math.PI*.5);
     const arm=enemy.arms.find(a=>a.side===enemy.attackSide);
@@ -1083,6 +1176,7 @@ function animate(now){
       setTimeout(()=>document.querySelector('#hurt').style.opacity='0',110);
       document.querySelector('#health').textContent='ЗДОРОВЬЕ: '+health;
      }
+    }
     }
    }else{
     enemy.mesh.rotation.x=THREE.MathUtils.lerp(enemy.mesh.rotation.x,0,Math.min(1,dt*10));
