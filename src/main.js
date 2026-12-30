@@ -470,11 +470,12 @@ function makeSkeletonArcher(x,z){
  g.position.set(x,heightAt(x,z),z);
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  scene.add(g);
- goblins.push({mesh:g,head,arms,legs,isBrute:false,isArcher:true,radius:.4,xp:45,gold:9,damage:12,attackRange:16,attackDuration:1.05,speed:2.05,phase:Math.random()*6,hp:4,attackCooldown:1.2+Math.random(),attackTime:0,attackHit:false,attackSide:-1,stepTimer:Math.random()*.5,growlTimer:99,path:[],pathTimer:0,pathTargetX:Infinity,pathTargetZ:Infinity});
+ goblins.push({netId:nextEnemyNetId++,mesh:g,head,arms,legs,isBrute:false,isArcher:true,radius:.4,xp:45,gold:9,damage:12,attackRange:16,attackDuration:1.05,speed:2.05,phase:Math.random()*6,hp:4,attackCooldown:1.2+Math.random(),attackTime:0,attackHit:false,attackSide:-1,stepTimer:Math.random()*.5,growlTimer:99,path:[],pathTimer:0,pathTargetX:Infinity,pathTargetZ:Infinity});
 }
 const enemyArrowProjectiles=[];
 
 // Fully articulated low-poly goblins with walking and attack animations.
+let nextEnemyNetId=1;
 const goblins=[];
 function makeGoblin(x,z,isBrute=false){
  const g=new THREE.Group();
@@ -568,7 +569,7 @@ function makeGoblin(x,z,isBrute=false){
  g.scale.setScalar(isBrute?1.28:.92);
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  scene.add(g);
- goblins.push({mesh:g,head,arms,legs,isBrute,radius:isBrute?.62:.44,xp:isBrute?75:25,gold:isBrute?15:5,damage:isBrute?18:7,attackRange:isBrute?2.05:1.55,attackDuration:isBrute?.78:.58,speed:isBrute?1.22:1.65+Math.random()*.35,phase:Math.random()*6,hp:isBrute?9:3,attackCooldown:isBrute?1.1+Math.random():.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5,path:[],pathTimer:Math.random()*.8,pathTargetX:Infinity,pathTargetZ:Infinity});
+ goblins.push({netId:nextEnemyNetId++,mesh:g,head,arms,legs,isBrute,radius:isBrute?.62:.44,xp:isBrute?75:25,gold:isBrute?15:5,damage:isBrute?18:7,attackRange:isBrute?2.05:1.55,attackDuration:isBrute?.78:.58,speed:isBrute?1.22:1.65+Math.random()*.35,phase:Math.random()*6,hp:isBrute?9:3,attackCooldown:isBrute?1.1+Math.random():.5+Math.random(),attackTime:0,attackHit:false,attackSide:Math.random()<.5?-1:1,stepTimer:Math.random()*.5,growlTimer:1.5+Math.random()*5,path:[],pathTimer:Math.random()*.8,pathTargetX:Infinity,pathTargetZ:Infinity});
 }
 let wave=1,xp=0,gold=0,nextWaveTimer=-1;
 
@@ -870,7 +871,8 @@ function goblinFootstep(){
  source.connect(filter);filter.connect(gain);gain.connect(audioContext.destination);source.start(t);source.stop(t+length);
 }
 function lock(){if(!touchMode)renderer.domElement.requestPointerLock?.();}
-startBtn.addEventListener('click',()=>{started=true;audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();intro.style.display='none';lock();if(touchMode)mobileControls.style.display='block';});
+function beginGame(){started=true;audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();intro.style.display='none';lock();if(touchMode)mobileControls.style.display='block';}
+startBtn.addEventListener('click',beginGame);
 document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===renderer.domElement;cross.style.display=(locked||touchMode&&started)?'block':'none';if(touchMode)return;if(started&&locked){intro.style.display='none';}else if(started&&!merchantShopOpen&&!skillPanelOpen){intro.style.display='flex';startBtn.textContent='ПРОДОЛЖИТЬ';}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0022;pitch-=e.movementY*.0018;pitch=Math.max(-1.35,Math.min(1.35,pitch));});
 document.addEventListener('keydown',e=>{
@@ -924,6 +926,10 @@ function attack(){
   }
  }
  targets.sort((a,b)=>a.distance-b.distance);
+ if(networkActive&&!networkHost){
+  networkSend({type:'attack',origin:camera.position.toArray(),direction:forward.toArray(),weapon:currentWeapon,slay:slayUnlocked});
+  return;
+ }
  const hitTargets=(slayUnlocked||currentWeapon==='greatsword'||currentWeapon==='mace')?targets:targets.slice(0,1);
  for(const {enemy,headshot} of hitTargets){
   if(headshot)boneCrack();else sound(115,.11,'square',.055,-45);
@@ -941,6 +947,118 @@ function attack(){
   }
  }
 }
+
+// --- Two-player online co-op (PeerJS / WebRTC) ---
+let networkPeer=null,networkConnection=null,networkActive=false,networkHost=false;
+let networkSendTimer=0,remoteAvatar=null,remotePlayerTarget=null;
+const networkStatus=document.querySelector('#network-status');
+const roomCodeInput=document.querySelector('#room-code');
+function setNetworkStatus(message){if(networkStatus)networkStatus.textContent=message;}
+function networkSend(packet){if(networkConnection?.open){try{networkConnection.send(packet);}catch(error){setNetworkStatus('Ошибка отправки: '+error.message);}}}
+function makeRemoteAvatar(){
+ const root=new THREE.Group();
+ const tunic=new THREE.MeshStandardMaterial({color:0x426b91,roughness:.95,flatShading:true});
+ const leather=new THREE.MeshStandardMaterial({color:0x493326,roughness:1,flatShading:true});
+ const skin=new THREE.MeshStandardMaterial({color:0xb98258,roughness:.9,flatShading:true});
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.55,4,8),tunic);torso.position.y=1.03;root.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),skin);head.position.y=1.63;root.add(head);
+ const legs=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.25),leather);legs.position.y=.43;root.add(legs);
+ const armMat=tunic;
+ for(const side of [-1,1]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,4,7),armMat);arm.position.set(side*.37,1.08,0);arm.rotation.z=side*.12;root.add(arm);}
+ root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ scene.add(root);return root;
+}
+function attachNetworkConnection(conn,hostSide){
+ networkConnection=conn;
+ conn.on('open',()=>{
+  networkActive=true;networkHost=hostSide;
+  remoteAvatar=makeRemoteAvatar();
+  remotePlayerTarget={position:new THREE.Vector3(camera.position.x,heightAt(camera.position.x,camera.position.z),camera.position.z),yaw:0};
+  setNetworkStatus(hostSide?'Друг подключился · совместная игра':'Подключено к комнате · совместная игра');
+  if(!started)beginGame();
+ });
+ conn.on('data',packet=>{
+  if(!packet||typeof packet!=='object')return;
+  if(hostSide&&packet.type==='player'){
+   remotePlayerTarget={position:new THREE.Vector3(packet.x,heightAt(packet.x,packet.z),packet.z),yaw:packet.yaw||0};
+   remoteHealth=Number.isFinite(packet.health)?packet.health:100;
+  }
+  if(hostSide&&packet.type==='attack')applyRemoteAttack(packet);
+  if(!hostSide&&packet.type==='snapshot'){
+   if(packet.player){remotePlayerTarget={position:new THREE.Vector3(packet.player.x,heightAt(packet.player.x,packet.player.z),packet.player.z),yaw:packet.player.yaw||0};}
+   wave=packet.wave??wave;xp=packet.xp??xp;gold=packet.gold??gold;updateProgressHud();
+   syncNetworkEnemies(Array.isArray(packet.enemies)?packet.enemies:[]);
+  }
+ });
+ conn.on('close',()=>{networkActive=false;setNetworkStatus('Друг отключился. Можно продолжить в одиночку.');if(remoteAvatar){scene.remove(remoteAvatar);remoteAvatar=null;}});
+ conn.on('error',error=>setNetworkStatus('Ошибка соединения: '+error.message));
+}
+let remoteHealth=100;
+function syncNetworkEnemies(states){
+ const keep=new Set();
+ for(const state of states){
+  keep.add(state.id);
+  let enemy=goblins.find(e=>e.netId===state.id);
+  if(!enemy){
+   if(state.archer)makeSkeletonArcher(state.x,state.z);else makeGoblin(state.x,state.z,!!state.brute);
+   enemy=goblins[goblins.length-1];enemy.netId=state.id;nextEnemyNetId=Math.max(nextEnemyNetId,state.id+1);
+   enemy.mesh.position.set(state.x,state.y,state.z);
+  }
+  enemy.hp=state.hp;enemy.netTarget=new THREE.Vector3(state.x,state.y,state.z);enemy.netYaw=state.yaw||0;
+ }
+ for(let i=goblins.length-1;i>=0;i--){
+  if(!keep.has(goblins[i].netId)){scene.remove(goblins[i].mesh);goblins.splice(i,1);}
+ }
+ document.querySelector('#goblin-count').textContent='ГОБЛИНОВ: '+goblins.length;
+}
+function applyRemoteAttack(packet){
+ if(!networkHost||!Array.isArray(packet.origin)||!Array.isArray(packet.direction))return;
+ const origin=new THREE.Vector3(...packet.origin),direction=new THREE.Vector3(...packet.direction).normalize();
+ const stats={sword:{damage:1,range:3.1,cone:.78},mace:{damage:3,range:3.2,cone:.72},knife:{damage:1,range:2.45,cone:.86},bow:{damage:2,range:18,cone:.97},greatsword:{damage:2,range:3.8,cone:.66}}[packet.weapon];
+ if(!stats)return;
+ const targets=[];
+ for(const enemy of goblins){
+  const aim=new THREE.Vector3(enemy.mesh.position.x,enemy.mesh.position.y+1,enemy.mesh.position.z);
+  const to=aim.sub(origin),distance=to.length();
+  if(distance<=stats.range){to.normalize();if(direction.dot(to)>stats.cone)targets.push({enemy,distance});}
+ }
+ targets.sort((a,b)=>a.distance-b.distance);
+ const hits=(packet.slay||packet.weapon==='mace'||packet.weapon==='greatsword')?targets:targets.slice(0,1);
+ for(const {enemy} of hits){
+  enemy.hp-=stats.damage;spawnBlood(enemy);
+  if(enemy.hp<=0){
+   scene.remove(enemy.mesh);goblins.splice(goblins.indexOf(enemy),1);
+   xp+=enemy.xp;gold+=enemy.gold;sound(520,.10,'triangle',.025,180);
+  }
+ }
+ updateProgressHud();
+}
+function createOnlineRoom(){
+ if(!window.Peer){setNetworkStatus('Не загрузилась библиотека онлайн-режима. Обнови страницу.');return;}
+ if(networkPeer)networkPeer.destroy();
+ const code='HORDE-'+Array.from(crypto.getRandomValues(new Uint8Array(4)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('');
+ networkHost=true;networkActive=false;setNetworkStatus('Создаю комнату…');
+ networkPeer=new window.Peer(code,{host:'0.peerjs.com',port:443,secure:true,debug:1});
+ networkPeer.on('open',id=>{roomCodeInput.value=id;setNetworkStatus('Комната готова. Отправь другу код: '+id);beginGame();});
+ networkPeer.on('connection',conn=>{
+  if(networkConnection?.open){conn.close();return;}
+  attachNetworkConnection(conn,true);
+ });
+ networkPeer.on('error',error=>setNetworkStatus('Не удалось создать комнату: '+error.message));
+}
+function joinOnlineRoom(){
+ if(!window.Peer){setNetworkStatus('Не загрузилась библиотека онлайн-режима. Обнови страницу.');return;}
+ const code=roomCodeInput.value.trim().toUpperCase();
+ if(!/^HORDE-[A-Z0-9]{4}$/.test(code)){setNetworkStatus('Введи код комнаты целиком.');return;}
+ if(networkPeer)networkPeer.destroy();
+ networkHost=false;networkActive=false;setNetworkStatus('Подключаюсь к '+code+'…');
+ networkPeer=new window.Peer(undefined,{host:'0.peerjs.com',port:443,secure:true,debug:1});
+ networkPeer.on('open',()=>{const conn=networkPeer.connect(code,{reliable:true,serialization:'json'});attachNetworkConnection(conn,false);});
+ networkPeer.on('error',error=>setNetworkStatus('Не удалось подключиться: '+error.message));
+}
+document.querySelector('#create-room').addEventListener('click',createOnlineRoom);
+document.querySelector('#join-room').addEventListener('click',joinOnlineRoom);
+
 document.addEventListener('mousedown',e=>{if(e.button===0)attack();});
 
 // Touch controls: left virtual stick, right-side drag camera, and large action buttons.
@@ -1139,6 +1257,7 @@ function animate(now){
   camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
   for(let i=bloodParticles.length-1;i>=0;i--){const p=bloodParticles[i];p.life-=dt;p.velocity.y-=7*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.scale.multiplyScalar(Math.max(0,1-dt*1.5));if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();bloodParticles.splice(i,1);}}
   damageCooldown-=dt;
+  if(!networkActive||networkHost){
   for(const enemy of goblins){
    const p=enemy.mesh.position;const dx=camera.position.x-p.x,dz=camera.position.z-p.z;const dist=Math.hypot(dx,dz);
    enemy.pathTimer-=dt;
@@ -1283,7 +1402,24 @@ function animate(now){
     }
    }
   }
+  }
   if(health===0){started=false;document.exitPointerLock?.();intro.style.display='flex';intro.querySelector('h1').textContent='ТЫ ПАЛ';intro.querySelectorAll('p')[0].textContent='Гоблины оказались сильнее.';startBtn.textContent='ЗАНОВО';startBtn.onclick=()=>location.reload();}
+ }
+ if(networkActive){
+  networkSendTimer-=dt;
+  if(networkSendTimer<=0){
+   networkSendTimer=networkHost?.09:.045;
+   if(networkHost){
+    if(networkConnection?.open)networkSend({type:'snapshot',player:{x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw,health},wave,xp,gold,enemies:goblins.map(e=>({id:e.netId,x:e.mesh.position.x,y:e.mesh.position.y,z:e.mesh.position.z,yaw:e.mesh.rotation.y,hp:e.hp,brute:!!e.isBrute,archer:!!e.isArcher}))});
+   }else networkSend({type:'player',x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw,health});
+  }
+ }
+ if(remoteAvatar&&remotePlayerTarget){
+  remoteAvatar.position.lerp(remotePlayerTarget.position,Math.min(1,dt*11));
+  remoteAvatar.rotation.y=THREE.MathUtils.lerp(remoteAvatar.rotation.y,remotePlayerTarget.yaw,Math.min(1,dt*10));
+ }
+ if(networkActive&&!networkHost){
+  for(const enemy of goblins){if(enemy.netTarget){enemy.mesh.position.lerp(enemy.netTarget,Math.min(1,dt*14));enemy.mesh.rotation.y=THREE.MathUtils.lerp(enemy.mesh.rotation.y,enemy.netYaw||0,Math.min(1,dt*12));}}
  }
  renderer.render(scene,camera);
 }
