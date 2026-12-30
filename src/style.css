@@ -28,3 +28,6 @@
 #merchant-buy,#merchant-close{display:block;width:100%;margin-top:10px;padding:13px;border:1px solid #aa945f;background:#806334;color:#fff0ce;font-weight:bold;letter-spacing:1px;cursor:pointer}
 #merchant-buy:disabled{opacity:.45;cursor:not-allowed}
 #merchant-close{background:#3d4937}
+
+/* Subtle CRT-era presentation: restrained scanlines and a soft edge vignette. */
+#app::after{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 52%,rgba(8,12,8,.28) 100%),repeating-linear-gradient(to bottom,rgba(0,0,0,.045) 0,rgba(0,0,0,.045) 1px,transparent 1px,transparent 3px);}
