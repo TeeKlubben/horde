@@ -532,7 +532,7 @@ function setWeapon(name){currentWeapon=name;for(const [key,group] of Object.entr
 setWeapon('sword');
 
 arms.visible=false;
-let attackTime=0,attackDirection=1,attackVariant=0,bowDrawTime=0;
+let attackTime=0,attackDirection=1,attackVariant=0,attackStyle=0,attackDuration=.34,bowDrawTime=0;
 const bloodParticles=[];
 function spawnBlood(enemy,headshot=false){
  const origin=new THREE.Vector3(enemy.mesh.position.x,enemy.mesh.position.y+(headshot?1.52:1.05),enemy.mesh.position.z);
@@ -609,7 +609,10 @@ function attack(){
   return;
  }
  const weaponStats={sword:{cooldown:.48,damage:1,range:3.1,cone:.78},mace:{cooldown:.78,damage:3,range:3.2,cone:.72},knife:{cooldown:.25,damage:1,range:2.45,cone:.86},bow:{cooldown:.72,damage:2,range:18,cone:.97},greatsword:{cooldown:.72,damage:2,range:3.8,cone:.66}}[currentWeapon];
- attackCooldown=weaponStats.cooldown;attackTime=.30;attackDirection=1;attackVariant++;sound(190,.16,'sawtooth',.025,-115);
+ attackCooldown=weaponStats.cooldown;
+ attackDuration=currentWeapon==='knife'?.24:currentWeapon==='mace'?.42:currentWeapon==='greatsword'?.40:.32;
+ attackTime=attackDuration;attackStyle=attackVariant++%3;attackDirection=1;
+ sound(190,.16,'sawtooth',.025,-115);
  const forward=new THREE.Vector3();camera.getWorldDirection(forward);
  const targets=[];
  for(const enemy of goblins){
@@ -722,7 +725,23 @@ function animate(now){
    if(wasDrawing>0&&bowDrawTime===0){drawnArrow.visible=false;bowString.geometry.setFromPoints([new THREE.Vector3(0,-.25,.01),new THREE.Vector3(0,.265,.01),new THREE.Vector3(0,.78,.01)]);fireArrow();}
    weaponArm.rotation.x=THREE.MathUtils.lerp(weaponArm.rotation.x,-.08,Math.min(1,dt*12));
    weaponArm.rotation.z=THREE.MathUtils.lerp(weaponArm.rotation.z,.10,Math.min(1,dt*12));
-  }else if(attackTime>0&&currentWeapon!=='bow'){attackTime=Math.max(0,attackTime-dt);const t=1-attackTime/.30,arc=Math.sin(t*Math.PI);weaponArm.rotation.x=-arc*.92;weaponArm.rotation.z=arc*.12;weaponArm.rotation.y=-arc*.08;}
+  }else if(attackTime>0&&currentWeapon!=='bow'){
+   attackTime=Math.max(0,attackTime-dt);
+   const p=1-attackTime/attackDuration;
+   const wind=Math.sin(Math.min(1,p/.24)*Math.PI/2);
+   const strike=THREE.MathUtils.clamp((p-.24)/.76,0,1);
+   const hit=strike*strike*(3-2*strike);
+   const profiles=[
+    {x:-1.12,z:.10,y:-.04}, // overhead chop
+    {x:-.78,z:.62,y:-.30},  // diagonal cut
+    {x:-.66,z:-.58,y:.32}   // sweeping cut
+   ];
+   const move=profiles[attackStyle];
+   const weight=currentWeapon==='greatsword'?1.18:currentWeapon==='knife'?.72:currentWeapon==='mace'?1.08:1;
+   weaponArm.rotation.x=-wind*.16+hit*move.x*weight;
+   weaponArm.rotation.z=wind*move.z*.18+hit*move.z*weight;
+   weaponArm.rotation.y=wind*-move.y*.15+hit*move.y*weight;
+  }
   else{weaponArm.rotation.x=THREE.MathUtils.lerp(weaponArm.rotation.x,0,Math.min(1,dt*13));weaponArm.rotation.z=THREE.MathUtils.lerp(weaponArm.rotation.z,0,Math.min(1,dt*13));weaponArm.rotation.y=THREE.MathUtils.lerp(weaponArm.rotation.y,0,Math.min(1,dt*13));}
   for(let i=arrowProjectiles.length-1;i>=0;i--){
    const shot=arrowProjectiles[i];shot.mesh.position.addScaledVector(shot.velocity,dt);shot.life-=dt;
