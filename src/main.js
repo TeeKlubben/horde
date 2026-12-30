@@ -664,11 +664,38 @@ function boneCrack(){
  sound(360,.07,'sawtooth',.028,-245);
 }
 function goblinGrowl(angry=false){
- const pitch=angry?105:78;
- const length=angry?.34:.48;
- sound(pitch+Math.random()*24,length,'sawtooth',angry?.024:.014,-(angry?68:48));
- sound(pitch*1.65+Math.random()*18,length*.62,'triangle',angry?.012:.007,-(angry?92:58));
- sound(48+Math.random()*12,length*.78,'square',.006,18);
+ if(!audioContext)return;
+ // Breath-heavy, throat-like grunt: filtered noise, shifting vocal resonances and a soft low chest rumble.
+ const t=audioContext.currentTime,length=angry?.31:.46;
+ const frames=Math.floor(audioContext.sampleRate*length),buffer=audioContext.createBuffer(1,frames,audioContext.sampleRate),data=buffer.getChannelData(0);
+ let last=0;
+ for(let i=0;i<frames;i++){
+  const white=Math.random()*2-1;
+  last=last*.34+white*.66;
+  const edge=i/frames,env=Math.pow(Math.sin(Math.PI*edge),angry?.7:.85);
+  data[i]=(last*.78+white*.22)*env;
+ }
+ const source=audioContext.createBufferSource();source.buffer=buffer;
+ const throat=audioContext.createBiquadFilter();throat.type='lowpass';throat.frequency.setValueAtTime(angry?780:620,t);throat.frequency.exponentialRampToValueAtTime(angry?390:310,t+length);
+ const formant=audioContext.createBiquadFilter();formant.type='bandpass';formant.frequency.setValueAtTime(angry?940:760,t);formant.frequency.exponentialRampToValueAtTime(angry?560:490,t+length);formant.Q.value=1.15;
+ const body=audioContext.createBiquadFilter();body.type='peaking';body.frequency.value=155;body.Q.value=.8;body.gain.value=5;
+ const gain=audioContext.createGain();gain.gain.setValueAtTime(angry?.12:.075,t);gain.gain.exponentialRampToValueAtTime(.001,t+length);
+ source.connect(throat);throat.connect(formant);formant.connect(body);body.connect(gain);gain.connect(audioContext.destination);
+ source.start(t);source.stop(t+length);
+ const rumble=audioContext.createOscillator(),rumbleGain=audioContext.createGain();
+ rumble.type='triangle';rumble.frequency.setValueAtTime(angry?82:68,t);rumble.frequency.exponentialRampToValueAtTime(angry?54:47,t+length);
+ rumbleGain.gain.setValueAtTime(angry?.022:.012,t);rumbleGain.gain.exponentialRampToValueAtTime(.001,t+length);
+ rumble.connect(rumbleGain);rumbleGain.connect(audioContext.destination);rumble.start(t);rumble.stop(t+length);
+}
+function goblinFootstep(){
+ if(!audioContext)return;
+ const t=audioContext.currentTime,length=.095,frames=Math.floor(audioContext.sampleRate*length);
+ const buffer=audioContext.createBuffer(1,frames,audioContext.sampleRate),data=buffer.getChannelData(0);
+ for(let i=0;i<frames;i++)data[i]=(Math.random()*2-1)*(1-i/frames);
+ const source=audioContext.createBufferSource(),filter=audioContext.createBiquadFilter(),gain=audioContext.createGain();
+ source.buffer=buffer;filter.type='lowpass';filter.frequency.value=190;
+ gain.gain.setValueAtTime(.045,t);gain.gain.exponentialRampToValueAtTime(.001,t+length);
+ source.connect(filter);filter.connect(gain);gain.connect(audioContext.destination);source.start(t);source.stop(t+length);
 }
 function lock(){renderer.domElement.requestPointerLock?.();}
 startBtn.addEventListener('click',()=>{started=true;audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();intro.style.display='none';lock();});
@@ -950,11 +977,11 @@ function animate(now){
    enemy.attackCooldown-=dt;
    if(dist<enemy.attackRange&&enemy.attackCooldown<=0&&enemy.attackTime<=0){
     enemy.attackTime=enemy.attackDuration;enemy.attackHit=false;enemy.attackSide=Math.random()<.5?-1:1;enemy.attackCooldown=1.15+Math.random()*.35;
-    if(dist<9){goblinGrowl(true);sound(125,.16,'sawtooth',.018,-55);}
+    if(dist<9)goblinGrowl(true);
    }
    enemy.stepTimer-=dt;
    if(moving&&dist<8&&enemy.stepTimer<=0){
-    sound(72+Math.random()*22,.055,'triangle',.008,-25);
+    goblinFootstep();
     enemy.stepTimer=.42+Math.random()*.18;
    }
    enemy.growlTimer-=dt;
