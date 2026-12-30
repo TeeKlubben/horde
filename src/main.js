@@ -488,13 +488,17 @@ setWeapon('sword');
 arms.visible=false;
 let attackTime=0,attackDirection=1,attackVariant=0;
 const bloodParticles=[];
-function spawnBlood(enemy){
- const origin=new THREE.Vector3(enemy.mesh.position.x,enemy.mesh.position.y+1.05,enemy.mesh.position.z);
- for(let i=0;i<9;i++){
-  const particle=new THREE.Mesh(new THREE.DodecahedronGeometry(.045+Math.random()*.035,0),new THREE.MeshBasicMaterial({color:i%3===0?0x8d1010:0xc51f24}));
+function spawnBlood(enemy,headshot=false){
+ const origin=new THREE.Vector3(enemy.mesh.position.x,enemy.mesh.position.y+(headshot?1.52:1.05),enemy.mesh.position.z);
+ const count=headshot?25:9;
+ for(let i=0;i<count;i++){
+  const brainSplash=headshot&&i>=9;
+  const color=brainSplash?(i%2?0xb94f62:0xe58a91):(i%3===0?0x8d1010:0xc51f24);
+  const particle=new THREE.Mesh(new THREE.DodecahedronGeometry(headshot?.045+Math.random()*.065:.045+Math.random()*.035,0),new THREE.MeshBasicMaterial({color}));
   particle.position.copy(origin);scene.add(particle);
-  const velocity=new THREE.Vector3((Math.random()-.5)*3,1.1+Math.random()*2.5,(Math.random()-.5)*3);
-  bloodParticles.push({mesh:particle,velocity,life:.42+Math.random()*.28});
+  const spread=headshot?4.8:3;
+  const velocity=new THREE.Vector3((Math.random()-.5)*spread,(headshot?1.8:1.1)+Math.random()*(headshot?3.8:2.5),(Math.random()-.5)*spread);
+  bloodParticles.push({mesh:particle,velocity,life:headshot?.5+Math.random()*.38:.42+Math.random()*.28});
  }
 }
 
@@ -505,6 +509,20 @@ function sound(freq,duration,type='sine',volume=.045,slide=0){
  if(!audioContext)return;const t=audioContext.currentTime,osc=audioContext.createOscillator(),gain=audioContext.createGain();
  osc.type=type;osc.frequency.setValueAtTime(freq,t);if(slide)osc.frequency.exponentialRampToValueAtTime(Math.max(35,freq+slide),t+duration);
  gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.001,t+duration);osc.connect(gain);gain.connect(audioContext.destination);osc.start(t);osc.stop(t+duration);
+}
+function boneCrack(){
+ if(!audioContext)return;
+ const t=audioContext.currentTime;
+ // Short filtered noise burst gives the mace impact a dry, crunchy bone-break texture.
+ const length=.16,buffer=audioContext.createBuffer(1,Math.floor(audioContext.sampleRate*length),audioContext.sampleRate);
+ const data=buffer.getChannelData(0);
+ for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length);
+ const noise=audioContext.createBufferSource(),filter=audioContext.createBiquadFilter(),gain=audioContext.createGain();
+ noise.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(1050,t);filter.frequency.exponentialRampToValueAtTime(180,t+length);
+ gain.gain.setValueAtTime(.22,t);gain.gain.exponentialRampToValueAtTime(.001,t+length);
+ noise.connect(filter);filter.connect(gain);gain.connect(audioContext.destination);noise.start(t);noise.stop(t+length);
+ sound(92,.16,'square',.075,-58);
+ sound(360,.07,'sawtooth',.028,-245);
 }
 function goblinGrowl(angry=false){
  const pitch=angry?105:78;
@@ -535,14 +553,23 @@ function attack(){
   const to=aim.sub(camera.position),distance=to.length();
   if(distance>weaponStats.range)continue;
   to.normalize();
-  if(forward.dot(to)>weaponStats.cone)targets.push({enemy,distance});
+  if(forward.dot(to)>weaponStats.cone){
+   let headshot=false;
+   if(currentWeapon==='mace'){
+    const head=new THREE.Vector3(enemy.mesh.position.x,enemy.mesh.position.y+1.52,enemy.mesh.position.z);
+    const headRay=head.clone().sub(camera.position),along=headRay.dot(forward);
+    const miss=headRay.addScaledVector(forward,-along).length();
+    headshot=along>0&&along<weaponStats.range&&miss<.43;
+   }
+   targets.push({enemy,distance,headshot});
+  }
  }
  targets.sort((a,b)=>a.distance-b.distance);
  const hitTargets=(slayUnlocked||currentWeapon==='greatsword'||currentWeapon==='mace')?targets:targets.slice(0,1);
- for(const {enemy} of hitTargets){
-  sound(115,.11,'square',.055,-45);
-  enemy.hp-=weaponStats.damage;
-  spawnBlood(enemy);
+ for(const {enemy,headshot} of hitTargets){
+  if(headshot)boneCrack();else sound(115,.11,'square',.055,-45);
+  enemy.hp-=weaponStats.damage+(headshot?1:0);
+  spawnBlood(enemy,headshot);
   const away=new THREE.Vector3(enemy.mesh.position.x-camera.position.x,0,enemy.mesh.position.z-camera.position.z).normalize();
   enemy.mesh.position.addScaledVector(away,.42);
   if(enemy.hp<=0){
