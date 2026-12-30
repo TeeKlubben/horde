@@ -412,21 +412,33 @@ function makeSkeletonArcher(x,z){
  part(new THREE.TubeGeometry(curve,18,.035,5,false),leather,bow,[0,0,0]);
  const string=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-.43,.01),new THREE.Vector3(0,0,.01),new THREE.Vector3(0,.43,.01)]);
  bow.add(new THREE.Line(string,new THREE.LineBasicMaterial({color:0xe5d9bb})));
- // Resting archer pose: the left hand reaches across to the bow grip;
- // the right hand stays close to the chest, ready to draw the string.
- arms[0].shoulder.rotation.z=-.48;
- arms[0].shoulder.rotation.x=-.18;
- arms[0].elbow.rotation.z=1.05;
- arms[0].elbow.rotation.x=-.12;
- arms[1].shoulder.rotation.z=.42;
- arms[1].shoulder.rotation.x=-.12;
- arms[1].elbow.rotation.z=-.72;
- // A small bony grip around the bow handle makes the contact read clearly.
- const bowHand=part(new THREE.SphereGeometry(.09,8,6),boneLight,g,[-.49,1.08,.39],[.82,.78,.72]);
- for(let f=0;f<3;f++){
-  const finger=part(new THREE.CapsuleGeometry(.022,.11,3,5),boneLight,g,[-.55+f*.045,1.04,.45]);
-  finger.rotation.z=.25;
- }
+ // Replace the disconnected arm pose with clear bone links that physically meet the bow and string.
+ arms.forEach(a=>{a.shoulder.visible=false;});
+ const link=(a,b,radius,material)=>{
+  const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=B.clone().sub(A);
+  const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(radius,Math.max(.01,delta.length()-radius*2),4,6),material);
+  mesh.position.copy(A).add(B).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+  g.add(mesh);mesh.castShadow=true;return mesh;
+ };
+ const joint=(p,r=.085)=>part(new THREE.SphereGeometry(r,8,6),boneLight,g,p);
+ // Left arm: shoulder -> elbow -> hand wrapped around the bow grip.
+ const leftShoulder=[-.28,1.32,.01],leftElbow=[-.49,1.27,.20],leftHand=[-.49,1.22,.34];
+ link(leftShoulder,leftElbow,.075,bone);
+ link(leftElbow,leftHand,.065,boneLight);
+ joint(leftElbow);joint(leftHand,.075);
+ // Bow is centered directly in the left palm, not floating beside the skeleton.
+ bow.position.set(-.49,1.22,.35);
+ bow.rotation.z=0;
+ const grip=part(new THREE.CylinderGeometry(.055,.055,.18,7),leather,bow,[0,0,0]);
+ // Right arm crosses the chest and draws the bowstring toward the sternum.
+ const rightShoulder=[.28,1.32,.01],rightElbow=[.17,1.38,.22],rightHand=[-.10,1.25,.42];
+ link(rightShoulder,rightElbow,.075,bone);
+ link(rightElbow,rightHand,.065,boneLight);
+ joint(rightElbow);joint(rightHand,.075);
+ const drawFingers=part(new THREE.CapsuleGeometry(.025,.12,3,5),boneLight,g,[-.14,1.25,.47]);
+ drawFingers.rotation.z=-.3;
+ // Keep the string taut and visible from the bow tips to the drawing hand.
  const quiver=part(new THREE.CylinderGeometry(.095,.12,.55,7),leather,g,[.28,1.22,-.27]);quiver.rotation.z=-.22;
  for(let i=0;i<3;i++){const shaft=part(new THREE.CylinderGeometry(.012,.012,.7,5),boneLight,g,[.25+i*.045,1.53,-.27]);shaft.rotation.z=-.08;}
  g.position.set(x,heightAt(x,z),z);
@@ -1157,12 +1169,6 @@ function animate(now){
     const t=1-enemy.attackTime/enemy.attackDuration;
     if(enemy.isArcher){
      const draw=Math.sin(Math.min(1,t/.72)*Math.PI*.5);
-     enemy.arms[0].shoulder.rotation.x=-.18-.25*draw;
-     enemy.arms[0].shoulder.rotation.z=-.48;
-     enemy.arms[0].elbow.rotation.z=1.05;
-     enemy.arms[1].shoulder.rotation.x=-.12-.35*draw;
-     enemy.arms[1].shoulder.rotation.z=.42-.08*draw;
-     enemy.arms[1].elbow.rotation.z=-.72-.45*draw;
      enemy.head.rotation.x=-.08*draw;
      if(t>.72&&!enemy.attackHit){
       enemy.attackHit=true;
