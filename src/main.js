@@ -7,20 +7,22 @@ scene.fog = new THREE.Fog(0x9bd5f4, 105, 190);
 
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 180);
 camera.position.set(0, 1.7, 8);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const isMobileDevice = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: isMobileDevice ? 'default' : 'high-performance' });
+// Mobile GPUs render fewer pixels to reduce heat and battery drain.
+renderer.setPixelRatio(isMobileDevice ? Math.min(devicePixelRatio, 1.25) * 0.85 : Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !isMobileDevice;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.querySelector('#app').prepend(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xe6f0d7, 0x55452f, 1.9));
 const fillLight = new THREE.DirectionalLight(0xc3d8ff, 0.55); fillLight.position.set(20, 12, -18); scene.add(fillLight);
 const sun = new THREE.DirectionalLight(0xffe0ad, 2.8);
-sun.position.set(-18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-0.00025;sun.shadow.normalBias=.025;scene.add(sun);
+sun.position.set(-18, 30, 12); sun.castShadow = !isMobileDevice; sun.shadow.mapSize.set(isMobileDevice ? 512 : 2048,isMobileDevice ? 512 : 2048); sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-0.00025;sun.shadow.normalBias=.025;scene.add(sun);
 
 // Visible sun disc and a soft halo in the clear daytime sky.
 const sunDisc = new THREE.Mesh(
@@ -109,7 +111,7 @@ for(let i=0;i<1800;i++){
  groundCtx.lineWidth=.7+Math.random()*1.4;groundCtx.beginPath();groundCtx.moveTo(x,y);groundCtx.lineTo(x-2+Math.random()*5,y-3-Math.random()*8);groundCtx.stroke();
 }
 groundCtx.globalAlpha=1;
-const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(9,9);groundTexture.magFilter=THREE.LinearFilter;groundTexture.minFilter=THREE.LinearMipmapLinearFilter;groundTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(9,9);groundTexture.magFilter=THREE.LinearFilter;groundTexture.minFilter=THREE.LinearMipmapLinearFilter;groundTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),isMobileDevice?2:8);
 const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,vertexColors:true,roughness:1,flatShading:false}));ground.receiveShadow=true;scene.add(ground);
 
 // Dense but lightweight instanced grass: individual blades catch light and create a readable silhouette.
@@ -120,9 +122,10 @@ const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xff
   new THREE.MeshStandardMaterial({color:0x9aa95a,roughness:1}),
   new THREE.MeshStandardMaterial({color:0x536f3b,roughness:1})
  ];
- const count=3900, batches=bladeMats.map(mat=>{const mesh=new THREE.InstancedMesh(bladeGeo,mat,count);mesh.castShadow=false;mesh.receiveShadow=true;scene.add(mesh);return mesh;});
+ const grassTufts=isMobileDevice?520:1300;
+ const count=grassTufts*3, batches=bladeMats.map(mat=>{const mesh=new THREE.InstancedMesh(bladeGeo,mat,count);mesh.castShadow=false;mesh.receiveShadow=true;scene.add(mesh);return mesh;});
  const used=[0,0,0],dummy=new THREE.Object3D();
- for(let i=0;i<1300;i++){
+ for(let i=0;i<grassTufts;i++){
   const x=(Math.random()-.5)*size*.92,z=(Math.random()-.5)*size*.92;
   if(Math.abs(z-riverCenterZ(x))<5.35)continue;
   const y=heightAt(x,z);
@@ -140,8 +143,9 @@ const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xff
  // Tiny warm flowers appear only in scattered clumps, not as a uniform carpet.
  const flowerGeo=new THREE.SphereGeometry(.055,7,5);
  const flowerMat=new THREE.MeshStandardMaterial({color:0xe6c56f,roughness:.8,emissive:0x38220b});
- const flowers=new THREE.InstancedMesh(flowerGeo,flowerMat,170);
- for(let i=0;i<170;i++){
+ const flowerCount=isMobileDevice?70:170;
+ const flowers=new THREE.InstancedMesh(flowerGeo,flowerMat,flowerCount);
+ for(let i=0;i<flowerCount;i++){
   const x=(Math.random()-.5)*size*.88,z=(Math.random()-.5)*size*.88;
   const y=heightAt(x,z)+.22;dummy.position.set(x,y,z);dummy.scale.setScalar(.65+Math.random()*.65);dummy.rotation.set(0,Math.random()*6,0);dummy.updateMatrix();flowers.setMatrixAt(i,dummy.matrix);
  }
@@ -182,7 +186,7 @@ const stoneMats=[
  new THREE.MeshStandardMaterial({color:0x656e68,roughness:1})
 ];
 const stoneMat=stoneMats[0];
-for(let i=0;i<62;i++){
+for(let i=0;i<(isMobileDevice?38:62);i++){
  const x=(Math.random()-.5)*size*.82,z=(Math.random()-.5)*size*.82,r=.28+Math.random()*.68;
  const group=new THREE.Group(),y=heightAt(x,z);
  const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),stoneMats[Math.floor(Math.random()*stoneMats.length)]);
@@ -354,7 +358,7 @@ buildMilitaryCamp();
   new THREE.MeshStandardMaterial({color:0x91a75a,roughness:1})
  ];
  const placed=[];
- for(let attempt=0;attempt<900&&placed.length<16;attempt++){
+ for(let attempt=0;attempt<900&&placed.length<(isMobileDevice?10:16);attempt++){
   const x=(Math.random()-.5)*size*.86,z=(Math.random()-.5)*size*.86;
   if(Math.abs(z-riverCenterZ(x))<8)continue;
   if(Math.hypot(x,z-8)<13)continue; // keep the starting area open
@@ -638,7 +642,7 @@ function spawnWave(){
  sound(220,.22,'triangle',.035,110);
 }
 
-const keys={};let started=false,health=100,last=performance.now(),damageCooldown=0;
+const keys={};let started=false,health=100,last=performance.now(),lastMobileFrame=0,damageCooldown=0;
 let playerDowned=false,hostDowned=false,remoteDowned=false;
 function updateHealthHud(){const pct=Math.max(0,Math.min(100,health));document.querySelector('#health-fill').style.width=pct+'%';document.querySelector('#health-value').textContent=Math.ceil(pct);document.querySelector('#health-fill').style.filter=pct<25?'saturate(1.5) brightness(1.2)':'';}
 updateHealthHud();
@@ -1181,7 +1185,11 @@ function findGoblinPath(sx,sz,tx,tz,radius){
  return path.reverse();
 }
 function animate(now){
- requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
+ requestAnimationFrame(animate);
+ // Cap the whole mobile game loop at 30 FPS, not just the final draw call.
+ if(isMobileDevice&&now-lastMobileFrame<1000/30)return;
+ lastMobileFrame=now;
+ const dt=Math.min((now-last)/1000,.05);last=now;
  if(started&&(touchMode||document.pointerLockElement===renderer.domElement)&&!merchantShopOpen&&!skillPanelOpen){
   arms.visible=true;
   attackCooldown=Math.max(0,attackCooldown-dt);
