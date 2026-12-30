@@ -218,35 +218,23 @@ const groundCanvas=document.createElement('canvas');
 
 (()=>{
  const stoneMaterials=[
-  new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}),
-  new THREE.MeshStandardMaterial({color:0x77796f,roughness:1,flatShading:true}),
-  new THREE.MeshStandardMaterial({color:0x8c8777,roughness:1,flatShading:true})
+  new THREE.MeshStandardMaterial({color:0x777b70,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0x918c7c,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0x646e6a,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0xa09782,roughness:1,flatShading:true})
  ];
- const stonePalette=[
-  new THREE.Color(0x777b70),new THREE.Color(0x918c7c),
-  new THREE.Color(0x646e6a),new THREE.Color(0xa09782),
-  new THREE.Color(0x85877d),new THREE.Color(0x6d7169)
- ];
- function createFacetedStone(seed){
-  const geometry=new THREE.IcosahedronGeometry(1,1).toNonIndexed();
+ // Build only a handful of reusable meshes once; avoid per-rock geometry work during startup.
+ const stoneGeometries=[];
+ for(let variant=0;variant<5;variant++){
+  const geometry=new THREE.IcosahedronGeometry(1,1);
   const positions=geometry.getAttribute('position');
-  const colors=[];
-  for(let vertex=0;vertex<positions.count;vertex+=3){
-   const face=Math.floor(vertex/3);
-   const random=Math.abs(Math.sin((face+1)*127.1+seed*311.7)*43758.5453)%1;
-   const shade=.84+random*.28;
-   const color=stonePalette[Math.floor(random*stonePalette.length)].clone().multiplyScalar(shade);
-   for(let corner=0;corner<3;corner++){
-    const index=vertex+corner;
-    const px=positions.getX(index),py=positions.getY(index),pz=positions.getZ(index);
-    const wobble=.91+Math.abs(Math.sin((index+1)*19.17+seed*7.3))*.13;
-    positions.setXYZ(index,px*wobble,Math.max(-.58,py*wobble),pz*wobble);
-    colors.push(color.r,color.g,color.b);
-   }
+  for(let vertex=0;vertex<positions.count;vertex++){
+   const x=positions.getX(vertex),y=positions.getY(vertex),z=positions.getZ(vertex);
+   const wobble=.91+Math.abs(Math.sin((vertex+1)*19.17+variant*73.1))*.13;
+   positions.setXYZ(vertex,x*wobble,Math.max(-.58,y*wobble),z*wobble);
   }
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geometry.computeVertexNormals();
-  return geometry;
+  stoneGeometries.push(geometry);
  }
  const count=isMobileDevice?38:62;
  for(let index=0;index<count;index++){
@@ -254,19 +242,21 @@ const groundCanvas=document.createElement('canvas');
   const z=(Math.random()-.5)*size*.82;
   const radius=.30+Math.pow(Math.random(),1.45)*.78;
   const group=new THREE.Group();
-  const rock=new THREE.Mesh(createFacetedStone(index),stoneMaterials[0]);
-  rock.scale.set(
-   radius*(.88+Math.random()*.38),
-   radius*(.56+Math.random()*.25),
-   radius*(.78+Math.random()*.42)
+  const rock=new THREE.Mesh(
+   stoneGeometries[Math.floor(Math.random()*stoneGeometries.length)],
+   stoneMaterials[Math.floor(Math.random()*stoneMaterials.length)]
   );
+  rock.scale.set(radius*(.88+Math.random()*.38),radius*(.56+Math.random()*.25),radius*(.78+Math.random()*.42));
   rock.rotation.set((Math.random()-.5)*.22,Math.random()*Math.PI*2,(Math.random()-.5)*.22);
   rock.position.y=radius*.22;
   rock.castShadow=true;
   rock.receiveShadow=true;
   group.add(rock);
   if(radius>.76&&Math.random()>.52){
-   const chip=new THREE.Mesh(createFacetedStone(index+100),stoneMaterials[Math.random()>.5?1:2]);
+   const chip=new THREE.Mesh(
+    stoneGeometries[Math.floor(Math.random()*stoneGeometries.length)],
+    stoneMaterials[Math.floor(Math.random()*stoneMaterials.length)]
+   );
    const chipSize=radius*(.22+Math.random()*.16);
    chip.scale.set(chipSize,chipSize*.66,chipSize*.86);
    chip.position.set((Math.random()-.5)*radius*1.25,chipSize*.12,(Math.random()-.5)*radius);
