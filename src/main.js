@@ -100,11 +100,13 @@ for(let iz=0;iz<=segments;iz++)for(let ix=0;ix<=segments;ix++){
 }
 groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(groundColors,3));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();
 const groundCanvas=document.createElement('canvas');
- groundCanvas.width=1024;groundCanvas.height=1024;
+ // Match canvas and pixel buffer dimensions exactly: no transparent remainder tiles.
+ const texSize=384;
+ groundCanvas.width=groundCanvas.height=texSize;
  const groundCtx=groundCanvas.getContext('2d');
- // Soft retro-game meadow: broad irregular olive/green/brown brush-like patches.
- const texSize=768, imageData=groundCtx.createImageData(texSize,texSize), pixels=imageData.data;
- const periods=[3,6,12,24,48], noise=periods.map(p=>{const values=new Float32Array(p*p);for(let i=0;i<values.length;i++)values[i]=Math.random();return {p,values};});
+ // Chunky, low-noise retro meadow palette. Deliberately quantized, like hand-painted old-game ground art.
+ const imageData=groundCtx.createImageData(texSize,texSize),pixels=imageData.data;
+ const periods=[3,6,12,24],noise=periods.map(p=>{const values=new Float32Array(p*p);for(let i=0;i<values.length;i++)values[i]=Math.random();return {p,values};});
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  function tileNoise(nx,ny,layer){
   const p=layer.p,gx=nx*p,gy=ny*p,x0=Math.floor(gx),y0=Math.floor(gy),fx=smooth(gx-x0),fy=smooth(gy-y0);
@@ -113,34 +115,24 @@ const groundCanvas=document.createElement('canvas');
   const bottom=THREE.MathUtils.lerp(v[iy1*p+ix],v[iy1*p+ix1],fx);
   return THREE.MathUtils.lerp(top,bottom,fy);
  }
- const mix=(a,b,t)=>a+(b-a)*t;
- const palette=[[39,65,35],[48,77,39],[62,88,43],[77,94,48],[94,96,53],[105,91,53],[83,75,46]];
+ const palette=[[39,65,35],[48,77,39],[59,86,42],[72,91,45],[87,94,49],[101,94,51],[91,79,46]];
  for(let y=0;y<texSize;y++)for(let x=0;x<texSize;x++){
-  const nx=x/texSize,ny=y/texSize;
-  // Gentle coordinate warping makes the patches meander like painted grass, without visible tiling.
-  const wx=nx+Math.sin(ny*Math.PI*4)*.018+Math.sin(ny*Math.PI*10)*.006;
-  const wy=ny+Math.sin(nx*Math.PI*6)*.014;
-  const broad=tileNoise(wx,wy,noise[0])*.48+tileNoise(wx,wy,noise[1])*.32+tileNoise(wx,wy,noise[2])*.20;
-  const mid=tileNoise(wx,wy,noise[3])-.5, fine=tileNoise(wx,wy,noise[4])-.5;
-  const field=Math.max(0,Math.min(.999,(broad-.5)*1.75+.5+mid*.12+fine*.035));
-  const scaled=field*(palette.length-1),idx=Math.floor(scaled),t=smooth(scaled-idx);
-  const c=palette[idx].map((v,k)=>mix(v,palette[Math.min(idx+1,palette.length-1)][k],t));
-  // Subtle soft variation, not sharp dots or geometric blades.
-  const shade=(tileNoise(wx,wy,noise[3])-.5)*5+(Math.random()-.5)*1.4;
-  const p=(y*texSize+x)*4;
-  pixels[p]=Math.max(0,Math.min(255,c[0]+shade));
-  pixels[p+1]=Math.max(0,Math.min(255,c[1]+shade));
-  pixels[p+2]=Math.max(0,Math.min(255,c[2]+shade*.72));
-  pixels[p+3]=255;
+  // Work on a coarse grid so the result has intentional chunky patches, not photographic grain.
+  const nx=Math.floor(x/2)/ (texSize/2),ny=Math.floor(y/2)/(texSize/2);
+  const broad=tileNoise(nx,ny,noise[0])*.58+tileNoise(nx,ny,noise[1])*.29+tileNoise(nx,ny,noise[2])*.13;
+  const mid=tileNoise(nx,ny,noise[3]);
+  const value=Math.max(0,Math.min(.999,(broad-.5)*1.85+.5+(mid-.5)*.10));
+  const idx=Math.min(palette.length-1,Math.floor(value*palette.length));
+  const c=palette[idx],p=(y*texSize+x)*4;
+  pixels[p]=c[0];pixels[p+1]=c[1];pixels[p+2]=c[2];pixels[p+3]=255;
  }
  groundCtx.putImageData(imageData,0,0);
- groundCtx.globalAlpha=1;
  const groundTexture=new THREE.CanvasTexture(groundCanvas);
  groundTexture.colorSpace=THREE.SRGBColorSpace;
  groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;
  groundTexture.repeat.set(8,8);
- groundTexture.magFilter=THREE.LinearFilter;
- groundTexture.minFilter=THREE.LinearMipmapLinearFilter;
+ groundTexture.magFilter=THREE.NearestFilter;
+ groundTexture.minFilter=THREE.NearestMipmapNearestFilter;
  groundTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),isMobileDevice?2:8);
  const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,vertexColors:true,roughness:1,flatShading:false}));ground.receiveShadow=true;scene.add(ground);
 
