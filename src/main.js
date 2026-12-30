@@ -98,31 +98,44 @@ for(let iz=0;iz<=segments;iz++)for(let ix=0;ix<=segments;ix++){
 groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(groundColors,3));groundGeo.setIndex(indices);groundGeo.computeVertexNormals();
 const groundCanvas=document.createElement('canvas');groundCanvas.width=512;groundCanvas.height=512;
 const groundCtx=groundCanvas.getContext('2d');
-groundCtx.fillStyle='#667b3d';groundCtx.fillRect(0,0,512,512);
-for(let i=0;i<5200;i++){
- const x=Math.random()*512,y=Math.random()*512,r=2+Math.random()*13;
- groundCtx.globalAlpha=.08+Math.random()*.2;
- groundCtx.fillStyle=['#a9ad70','#718b48','#425d34','#c4ae72','#829753','#526d3c'][Math.floor(Math.random()*6)];
- groundCtx.beginPath();groundCtx.ellipse(x,y,r,r*(.25+Math.random()*.8),Math.random()*Math.PI,0,Math.PI*2);groundCtx.fill();
-}
-for(let i=0;i<1800;i++){
- const x=Math.random()*512,y=Math.random()*512;
- groundCtx.globalAlpha=.12+Math.random()*.2;groundCtx.strokeStyle=Math.random()>.5?'#c1b878':'#405b32';
- groundCtx.lineWidth=.7+Math.random()*1.4;groundCtx.beginPath();groundCtx.moveTo(x,y);groundCtx.lineTo(x-2+Math.random()*5,y-3-Math.random()*8);groundCtx.stroke();
-}
-groundCtx.globalAlpha=1;
+// Fine, tightly packed turf: subtle colour mottling with tiny short blades,
+ // matching a close-cut natural meadow rather than tall decorative grass.
+ groundCtx.fillStyle='#40582a';groundCtx.fillRect(0,0,512,512);
+ const turfPatches=['#526b32','#354d25','#60763a','#465f2b','#718044'];
+ for(let i=0;i<720;i++){
+  const x=Math.random()*512,y=Math.random()*512,r=3+Math.random()*19;
+  groundCtx.globalAlpha=.035+Math.random()*.075;
+  groundCtx.fillStyle=turfPatches[(Math.random()*turfPatches.length)|0];
+  groundCtx.beginPath();groundCtx.ellipse(x,y,r,r*(.45+Math.random()*.8),Math.random()*Math.PI,0,Math.PI*2);groundCtx.fill();
+ }
+ const turfSpecks=['#718344','#657a3a','#536b31','#2f4823','#87904a','#4a612b'];
+ for(let i=0;i<26000;i++){
+  const x=Math.random()*512,y=Math.random()*512;
+  groundCtx.globalAlpha=.12+Math.random()*.24;
+  groundCtx.fillStyle=turfSpecks[(Math.random()*turfSpecks.length)|0];
+  const r=.35+Math.random()*.9;
+  groundCtx.fillRect(x,y,r,r*(.6+Math.random()));
+ }
+ for(let i=0;i<5200;i++){
+  const x=Math.random()*512,y=Math.random()*512,a=Math.random()*Math.PI*2,len=1+Math.random()*3.2;
+  groundCtx.globalAlpha=.16+Math.random()*.28;
+  groundCtx.strokeStyle=Math.random()>.46?'#82934a':'#293f20';
+  groundCtx.lineWidth=.45+Math.random()*.65;
+  groundCtx.beginPath();groundCtx.moveTo(x,y);groundCtx.lineTo(x+Math.cos(a)*len,y+Math.sin(a)*len);groundCtx.stroke();
+ }
+ groundCtx.globalAlpha=1;
 const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(9,9);groundTexture.magFilter=THREE.LinearFilter;groundTexture.minFilter=THREE.LinearMipmapLinearFilter;groundTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),isMobileDevice?2:8);
 const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,vertexColors:true,roughness:1,flatShading:false}));ground.receiveShadow=true;scene.add(ground);
 
 // Dense but lightweight instanced grass: individual blades catch light and create a readable silhouette.
 {
- const bladeGeo=new THREE.ConeGeometry(.034,.32,5);
+ const bladeGeo=new THREE.ConeGeometry(.012,.085,4);
  const bladeMats=[
   new THREE.MeshStandardMaterial({color:0x78964a,roughness:1}),
   new THREE.MeshStandardMaterial({color:0x9aa95a,roughness:1}),
   new THREE.MeshStandardMaterial({color:0x536f3b,roughness:1})
  ];
- const grassTufts=isMobileDevice?520:1300;
+ const grassTufts=isMobileDevice?220:480;
  const count=grassTufts*3, batches=bladeMats.map(mat=>{const mesh=new THREE.InstancedMesh(bladeGeo,mat,count);mesh.castShadow=false;mesh.receiveShadow=true;scene.add(mesh);return mesh;});
  const used=[0,0,0],dummy=new THREE.Object3D();
  for(let i=0;i<grassTufts;i++){
@@ -132,7 +145,7 @@ const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xff
   for(let b=0;b<3;b++){
    const type=Math.random()<.58?0:(Math.random()<.55?1:2),mesh=batches[type],idx=used[type]++;
    if(idx>=count)continue;
-   const a=Math.random()*Math.PI*2,h=.18+Math.random()*.25;
+   const a=Math.random()*Math.PI*2,h=.04+Math.random()*.055;
    dummy.position.set(x+(Math.random()-.5)*.22,y+h*.45,z+(Math.random()-.5)*.22);
    dummy.scale.set(.7+Math.random()*.7,h,.7+Math.random()*.7);
    dummy.rotation.set((Math.random()-.5)*.22, a,(Math.random()-.5)*.32);
@@ -143,7 +156,7 @@ const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xff
  // Tiny warm flowers appear only in scattered clumps, not as a uniform carpet.
  const flowerGeo=new THREE.SphereGeometry(.055,7,5);
  const flowerMat=new THREE.MeshStandardMaterial({color:0xe6c56f,roughness:.8,emissive:0x38220b});
- const flowerCount=isMobileDevice?70:170;
+ const flowerCount=isMobileDevice?35:80;
  const flowers=new THREE.InstancedMesh(flowerGeo,flowerMat,flowerCount);
  for(let i=0;i<flowerCount;i++){
   const x=(Math.random()-.5)*size*.88,z=(Math.random()-.5)*size*.88;
