@@ -3,7 +3,7 @@ import './style.css';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa9b99a);
-scene.fog = new THREE.Fog(0xb4c49b, 58, 155);
+scene.fog = new THREE.Fog(0xa9b99a, 38, 125);
 
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 180);
 camera.position.set(0, 1.7, 8);
@@ -17,10 +17,10 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.querySelector('#app').prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xe6f0d7, 0x55452f, 1.9));
+scene.add(new THREE.HemisphereLight(0xdce9c8, 0x4b4932, 1.7));
 const fillLight = new THREE.DirectionalLight(0xc3d8ff, 0.55); fillLight.position.set(20, 12, -18); scene.add(fillLight);
-const sun = new THREE.DirectionalLight(0xffe0ad, 2.8);
-sun.position.set(-18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-0.00025;sun.shadow.normalBias=.025;scene.add(sun);
+const sun = new THREE.DirectionalLight(0xffd69a, 2.55);
+sun.position.set(-18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias = -0.00035; scene.add(sun);
 
 function riverCenterZ(x){return -8+5*Math.sin(x*.04)+2*Math.sin(x*.11);}
 function riverDepth(x,z){
@@ -51,55 +51,23 @@ groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(groundColors,3))
 const groundCanvas=document.createElement('canvas');groundCanvas.width=512;groundCanvas.height=512;
 const groundCtx=groundCanvas.getContext('2d');
 groundCtx.fillStyle='#667b3d';groundCtx.fillRect(0,0,512,512);
-for(let i=0;i<5200;i++){
- const x=Math.random()*512,y=Math.random()*512,r=2+Math.random()*13;
- groundCtx.globalAlpha=.08+Math.random()*.2;
- groundCtx.fillStyle=['#a9ad70','#718b48','#425d34','#c4ae72','#829753','#526d3c'][Math.floor(Math.random()*6)];
- groundCtx.beginPath();groundCtx.ellipse(x,y,r,r*(.25+Math.random()*.8),Math.random()*Math.PI,0,Math.PI*2);groundCtx.fill();
-}
-for(let i=0;i<1800;i++){
- const x=Math.random()*512,y=Math.random()*512;
- groundCtx.globalAlpha=.12+Math.random()*.2;groundCtx.strokeStyle=Math.random()>.5?'#c1b878':'#405b32';
- groundCtx.lineWidth=.7+Math.random()*1.4;groundCtx.beginPath();groundCtx.moveTo(x,y);groundCtx.lineTo(x-2+Math.random()*5,y-3-Math.random()*8);groundCtx.stroke();
+for(let i=0;i<2400;i++){
+ const x=Math.random()*512,y=Math.random()*512,r=1.5+Math.random()*7;
+ groundCtx.globalAlpha=.12+Math.random()*.2;
+ groundCtx.fillStyle=['#a2a46a','#71894a','#465f35','#c0ad70','#7c8e50'][Math.floor(Math.random()*5)];
+ groundCtx.beginPath();groundCtx.ellipse(x,y,r,r*(.35+Math.random()*.8),Math.random()*Math.PI,0,Math.PI*2);groundCtx.fill();
 }
 groundCtx.globalAlpha=1;
-const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(9,9);groundTexture.magFilter=THREE.LinearFilter;groundTexture.minFilter=THREE.LinearMipmapLinearFilter;groundTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(13,13);groundTexture.magFilter=THREE.LinearFilter;groundTexture.minFilter=THREE.LinearMipmapLinearFilter;groundTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
 const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,vertexColors:true,roughness:1,flatShading:false}));ground.receiveShadow=true;scene.add(ground);
 
-// Dense but lightweight instanced grass: individual blades catch light and create a readable silhouette.
-{
- const bladeGeo=new THREE.ConeGeometry(.034,.32,5);
- const bladeMats=[
-  new THREE.MeshStandardMaterial({color:0x78964a,roughness:1}),
-  new THREE.MeshStandardMaterial({color:0x9aa95a,roughness:1}),
-  new THREE.MeshStandardMaterial({color:0x536f3b,roughness:1})
- ];
- const count=3900, batches=bladeMats.map(mat=>{const mesh=new THREE.InstancedMesh(bladeGeo,mat,count);mesh.castShadow=false;mesh.receiveShadow=true;scene.add(mesh);return mesh;});
- const used=[0,0,0],dummy=new THREE.Object3D();
- for(let i=0;i<1300;i++){
-  const x=(Math.random()-.5)*size*.92,z=(Math.random()-.5)*size*.92;
-  if(Math.abs(z-riverCenterZ(x))<5.35)continue;
-  const y=heightAt(x,z);
-  for(let b=0;b<3;b++){
-   const type=Math.random()<.58?0:(Math.random()<.55?1:2),mesh=batches[type],idx=used[type]++;
-   if(idx>=count)continue;
-   const a=Math.random()*Math.PI*2,h=.18+Math.random()*.25;
-   dummy.position.set(x+(Math.random()-.5)*.22,y+h*.45,z+(Math.random()-.5)*.22);
-   dummy.scale.set(.7+Math.random()*.7,h,.7+Math.random()*.7);
-   dummy.rotation.set((Math.random()-.5)*.22, a,(Math.random()-.5)*.32);
-   dummy.updateMatrix();mesh.setMatrixAt(idx,dummy.matrix);
-  }
- }
- batches.forEach((mesh,i)=>{mesh.count=used[i];mesh.instanceMatrix.needsUpdate=true;});
- // Tiny warm flowers appear only in scattered clumps, not as a uniform carpet.
- const flowerGeo=new THREE.SphereGeometry(.055,7,5);
- const flowerMat=new THREE.MeshStandardMaterial({color:0xe6c56f,roughness:.8,emissive:0x38220b});
- const flowers=new THREE.InstancedMesh(flowerGeo,flowerMat,170);
- for(let i=0;i<170;i++){
-  const x=(Math.random()-.5)*size*.88,z=(Math.random()-.5)*size*.88;
-  const y=heightAt(x,z)+.22;dummy.position.set(x,y,z);dummy.scale.setScalar(.65+Math.random()*.65);dummy.rotation.set(0,Math.random()*6,0);dummy.updateMatrix();flowers.setMatrixAt(i,dummy.matrix);
- }
- scene.add(flowers);
+// scattered grass tufts and stones give the field scale without heavy assets
+const tuftGeo=new THREE.ConeGeometry(.07,.42,6);
+const tuftMat=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1,flatShading:true});
+for(let i=0;i<280;i++){
+ const x=(Math.random()-.5)*size*.9,z=(Math.random()-.5)*size*.9;
+ if(Math.abs(z-riverCenterZ(x))<5.35)continue;
+ const tuft=new THREE.Mesh(tuftGeo,tuftMat);tuft.position.set(x,heightAt(x,z)+.16,z);tuft.rotation.z=(Math.random()-.5)*.35;tuft.rotation.y=Math.random()*Math.PI;scene.add(tuft);
 }
 
  // A winding river cuts through the field. Its channel is lowered in heightAt().
@@ -130,21 +98,11 @@ const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xff
   streak.position.set(x,baseHeightAt(x,z)-.16,z);streak.rotation.y=(Math.random()-.5)*.16;scene.add(streak);
  }
 
-const stoneMats=[
- new THREE.MeshStandardMaterial({color:0x777b70,roughness:1}),
- new THREE.MeshStandardMaterial({color:0x918c78,roughness:1}),
- new THREE.MeshStandardMaterial({color:0x656e68,roughness:1})
-];
-for(let i=0;i<62;i++){
- const x=(Math.random()-.5)*size*.82,z=(Math.random()-.5)*size*.82,r=.28+Math.random()*.68;
- const group=new THREE.Group(),y=heightAt(x,z);
- const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),stoneMats[Math.floor(Math.random()*stoneMats.length)]);
- rock.scale.set(1,.62+Math.random()*.35,.86);rock.rotation.set(Math.random()*.5,Math.random()*Math.PI,Math.random()*.35);rock.position.y=r*.32;rock.castShadow=true;group.add(rock);
- if(Math.random()>.38){
-  const chip=new THREE.Mesh(new THREE.IcosahedronGeometry(r*.48,1),stoneMats[Math.floor(Math.random()*stoneMats.length)]);
-  chip.position.set(r*.55,r*.18,r*.18);chip.scale.set(1,.7,.9);chip.castShadow=true;group.add(chip);
- }
- group.position.set(x,y,z);scene.add(group);
+const stoneMat=new THREE.MeshStandardMaterial({color:0x77796a,roughness:1,flatShading:false});
+for(let i=0;i<38;i++){
+ const x=(Math.random()-.5)*size*.8,z=(Math.random()-.5)*size*.8;
+ const stone=new THREE.Mesh(new THREE.IcosahedronGeometry(.25+Math.random()*.55,1),stoneMat);
+ stone.position.set(x,heightAt(x,z)+.15,z);stone.scale.y=.55;stone.rotation.set(Math.random(),Math.random(),Math.random());stone.castShadow=true;scene.add(stone);
 }
 
 // A small wooden military outpost built into the uneven terrain.
@@ -301,10 +259,9 @@ buildMilitaryCamp();
  const bark=new THREE.MeshStandardMaterial({color:0x68472f,roughness:1,flatShading:false});
  const barkLight=new THREE.MeshStandardMaterial({color:0x876044,roughness:1,flatShading:false});
  const leafMats=[
-  new THREE.MeshStandardMaterial({color:0x3f6739,roughness:1}),
-  new THREE.MeshStandardMaterial({color:0x5d8243,roughness:1}),
-  new THREE.MeshStandardMaterial({color:0x78964d,roughness:1}),
-  new THREE.MeshStandardMaterial({color:0x91a75a,roughness:1})
+  new THREE.MeshStandardMaterial({color:0x526f3c,roughness:1,flatShading:false}),
+  new THREE.MeshStandardMaterial({color:0x657f43,roughness:1,flatShading:false}),
+  new THREE.MeshStandardMaterial({color:0x7d8c4a,roughness:1,flatShading:false})
  ];
  const placed=[];
  for(let attempt=0;attempt<900&&placed.length<16;attempt++){
@@ -314,28 +271,22 @@ buildMilitaryCamp();
   if(Math.hypot(x-5,z-1)<9)continue; // merchant area
   if(Math.hypot(x-30,z+30)<19)continue; // military camp
   if(placed.some(p=>Math.hypot(x-p.x,z-p.z)<10))continue;
-  const y=heightAt(x,z),height=4.1+Math.random()*1.8,radius=1.15+Math.random()*.55;
+  const y=heightAt(x,z),height=3.6+Math.random()*1.5,radius=.95+Math.random()*.42;
   const tree=new THREE.Group();
   tree.position.set(x,y,z);
-  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.23,.42,height*.76,9),bark);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.19,.34,height*.72,8),bark);
   trunk.position.y=height*.36;trunk.castShadow=true;trunk.receiveShadow=true;tree.add(trunk);
-  const branchCount=2+Math.floor(Math.random()*2);
-  for(let b=0;b<branchCount;b++){
-   const angle=b*Math.PI*2/branchCount+Math.random()*.35;
-   const limb=new THREE.Mesh(new THREE.CylinderGeometry(.07,.15,height*.3,7),barkLight);
-   limb.position.set(Math.cos(angle)*.48,height*.57,Math.sin(angle)*.48);
-   limb.rotation.z=Math.cos(angle)*-.72;limb.rotation.x=Math.sin(angle)*.72;limb.castShadow=true;tree.add(limb);
+  const branch=new THREE.Mesh(new THREE.CylinderGeometry(.09,.16,height*.34,7),barkLight);
+  branch.position.set(.28,height*.58,0);branch.rotation.z=-.48;branch.castShadow=true;tree.add(branch);
+  const crownY=height*.76;
+  const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(radius,1),leafMats[Math.floor(Math.random()*leafMats.length)]);
+  crown.position.set(0,crownY,0);crown.scale.set(1,1.12,.94);crown.castShadow=true;tree.add(crown);
+  for(let k=0;k<2;k++){
+   const puff=new THREE.Mesh(new THREE.IcosahedronGeometry(radius*.68,1),leafMats[Math.floor(Math.random()*leafMats.length)]);
+   const angle=k*Math.PI+Math.random()*.45;
+   puff.position.set(Math.cos(angle)*radius*.56,crownY-.18+Math.random()*.3,Math.sin(angle)*radius*.48);
+   puff.scale.set(1,.9,1);puff.castShadow=true;tree.add(puff);
   }
-  const crownY=height*.77;
-  // Layered canopy clusters give each tree a soft, broad silhouette rather than a single polygon ball.
-  for(let k=0;k<6;k++){
-   const angle=k*Math.PI*2/6+Math.random()*.3,scale=.62+Math.random()*.34;
-   const puff=new THREE.Mesh(new THREE.IcosahedronGeometry(radius*scale,2),leafMats[Math.floor(Math.random()*leafMats.length)]);
-   puff.position.set(Math.cos(angle)*radius*.62,crownY+(Math.random()-.5)*.72,Math.sin(angle)*radius*.62);
-   puff.scale.set(1,1.08,.94);puff.rotation.y=angle;puff.castShadow=true;puff.receiveShadow=true;tree.add(puff);
-  }
-  const top=new THREE.Mesh(new THREE.IcosahedronGeometry(radius*.76,2),leafMats[Math.floor(Math.random()*leafMats.length)]);
-  top.position.set(0,crownY+radius*.55,0);top.scale.set(1,1.08,1);top.castShadow=true;tree.add(top);
   scene.add(tree);
   placed.push({x,z});
   campObstacles.push({x,z,r:radius*.78,height:height*.72,baseY:y});
@@ -355,8 +306,8 @@ function makeGoblin(x,z,isBrute=false){
  const black=new THREE.MeshStandardMaterial({color:0x201c17,roughness:1});
  const mesh=(geo,mat,parent,pos,scale)=>{const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(scale)m.scale.set(...scale);parent.add(m);return m;};
  // Torso, shoulders, belly and a leather belt.
- mesh(new THREE.SphereGeometry(.48,18,14),dark,g,[0,.91,0],[.82,1.12,.62]);
- mesh(new THREE.SphereGeometry(.32,16,12),bellyMat,g,[0,.88,.285],[1,.9,.72]);
+ mesh(new THREE.SphereGeometry(.48,10,8),dark,g,[0,.91,0],[.82,1.12,.62]);
+ mesh(new THREE.SphereGeometry(.32,10,8),bellyMat,g,[0,.88,.285],[1,.9,.72]);
  mesh(new THREE.BoxGeometry(.7,.12,.58),leather,g,[0,.53,0]);
  mesh(new THREE.SphereGeometry(.12,8,6),dark,g,[0,.49,0],[1.5,.75,1.2]);
  // Expressive goblin face based on the hand-drawn concept: broad skull,
@@ -368,22 +319,22 @@ function makeGoblin(x,z,isBrute=false){
  const mouthMat=new THREE.MeshStandardMaterial({color:0x30251d,roughness:1});
  const eyeWhite=new THREE.MeshStandardMaterial({color:0xd9c99a,roughness:1});
  // Wide, slightly flattened cranium and strong square jaw.
- mesh(new THREE.SphereGeometry(.39,18,14),skin,head,[0,.015,0],[1.12,1.02,.88]);
+ mesh(new THREE.SphereGeometry(.39,10,8),skin,head,[0,.015,0],[1.12,1.02,.88]);
  mesh(new THREE.BoxGeometry(.49,.25,.35),skin,head,[0,-.22,.105]);
- mesh(new THREE.SphereGeometry(.22,16,12),noseMat,head,[0,-.17,.26],[1.2,.55,.72]);
+ mesh(new THREE.SphereGeometry(.22,9,7),noseMat,head,[0,-.17,.26],[1.2,.55,.72]);
  // Swept pointed ears, with darker inner planes.
  for(const side of [-1,1]){
-  const ear=mesh(new THREE.ConeGeometry(.16,.78,7),skin,head,[side*.57,.035,-.015],[1,.72,.55]);
+  const ear=mesh(new THREE.ConeGeometry(.16,.78,5),skin,head,[side*.57,.035,-.015],[1,.72,.55]);
   ear.rotation.z=-side*1.43;ear.rotation.x=-.12;
-  const inner=mesh(new THREE.ConeGeometry(.075,.48,6),faceShadow,head,[side*.58,.035,.055],[1,.65,.35]);
+  const inner=mesh(new THREE.ConeGeometry(.075,.48,4),faceShadow,head,[side*.58,.035,.055],[1,.65,.35]);
   inner.rotation.z=-side*1.43;inner.rotation.x=-.12;
  }
  // Deep-set, narrow eyes; pupils look straight ahead.
  for(const side of [-1,1]){
-  mesh(new THREE.SphereGeometry(.105,14,10),faceShadow,head,[side*.17,.055,.292],[1.35,.78,.42]);
-  mesh(new THREE.SphereGeometry(.071,12,9),eyeWhite,head,[side*.17,.045,.326],[1.3,.72,.4]);
-  mesh(new THREE.SphereGeometry(.038,12,8),eye,head,[side*.16,.04,.354],[.8,1,.5]);
-  mesh(new THREE.SphereGeometry(.021,10,8),black,head,[side*.16,.04,.37],[.8,1,.5]);
+  mesh(new THREE.SphereGeometry(.105,9,7),faceShadow,head,[side*.17,.055,.292],[1.35,.78,.42]);
+  mesh(new THREE.SphereGeometry(.071,9,7),eyeWhite,head,[side*.17,.045,.326],[1.3,.72,.4]);
+  mesh(new THREE.SphereGeometry(.038,8,6),eye,head,[side*.16,.04,.354],[.8,1,.5]);
+  mesh(new THREE.SphereGeometry(.021,8,6),black,head,[side*.16,.04,.37],[.8,1,.5]);
   // Thick, sharply slanted eyebrows give the characteristic scowl.
   const brow=mesh(new THREE.CapsuleGeometry(.045,.19,3,5),browMat,head,[side*.17,.19,.33]);
   brow.rotation.z=side*.42;
@@ -445,9 +396,9 @@ const merchantPosition=new THREE.Vector3(5,0,1);
 function buildMerchant(){
  const g=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1,flatShading:true}),cloth=new THREE.MeshStandardMaterial({color:0x8a623b,roughness:1,flatShading:true}),dark=new THREE.MeshStandardMaterial({color:0x30271d});
  function part(geo,mat,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;g.add(m);}
- part(new THREE.CylinderGeometry(.27,.34,.72,10),cloth,0,.62,0);
- part(new THREE.SphereGeometry(.31,16,12),skin,0,1.22,0,1,1.05,.9);
- part(new THREE.ConeGeometry(.38,.48,9),cloth,0,1.65,0);
+ part(new THREE.CylinderGeometry(.27,.34,.72,7),cloth,0,.62,0);
+ part(new THREE.SphereGeometry(.31,8,6),skin,0,1.22,0,1,1.05,.9);
+ part(new THREE.ConeGeometry(.38,.48,6),cloth,0,1.65,0);
  for(const side of [-1,1]){part(new THREE.ConeGeometry(.12,.34,4),skin,side*.37,1.25,0,1,1,.65);part(new THREE.SphereGeometry(.055,6,5),new THREE.MeshBasicMaterial({color:0xe9d9a0}),side*.12,1.25,.27);}
  part(new THREE.BoxGeometry(.18,.05,.04),dark,0,1.08,.29);
  part(new THREE.BoxGeometry(.42,.48,.22),cloth,0,.72,-.29);
