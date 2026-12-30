@@ -28,7 +28,7 @@ function riverDepth(x,z){
 }
 function baseHeightAt(x,z){return Math.sin(x*.16)*.48+Math.cos(z*.19)*.38+Math.sin((x+z)*.11)*.25;}
 function heightAt(x,z){return baseHeightAt(x,z)-riverDepth(x,z);}
-const size=150, segments=92, verts=[], indices=[];
+const size=150, segments=132, verts=[], indices=[];
 for(let iz=0;iz<=segments;iz++) for(let ix=0;ix<=segments;ix++){
  const x=(ix/segments-.5)*size,z=(iz/segments-.5)*size;
  verts.push(x,heightAt(x,z),z);
@@ -55,10 +55,10 @@ for(let i=0;i<420;i++){
  groundCtx.fillRect(x,y,2+Math.floor(Math.random()*5),2+Math.floor(Math.random()*4));
 }
 const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(18,18);groundTexture.magFilter=THREE.NearestFilter;groundTexture.minFilter=THREE.NearestMipmapNearestFilter;groundTexture.anisotropy=1;
-const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,vertexColors:true,roughness:1,flatShading:true}));ground.receiveShadow=true;scene.add(ground);
+const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,vertexColors:true,roughness:1,flatShading:false}));ground.receiveShadow=true;scene.add(ground);
 
 // scattered grass tufts and stones give the field scale without heavy assets
-const tuftGeo=new THREE.ConeGeometry(.07,.42,3);
+const tuftGeo=new THREE.ConeGeometry(.07,.42,6);
 const tuftMat=new THREE.MeshStandardMaterial({color:0x78934c,roughness:1,flatShading:true});
 for(let i=0;i<280;i++){
  const x=(Math.random()-.5)*size*.9,z=(Math.random()-.5)*size*.9;
@@ -94,10 +94,10 @@ for(let i=0;i<280;i++){
   streak.position.set(x,baseHeightAt(x,z)-.16,z);streak.rotation.y=(Math.random()-.5)*.16;scene.add(streak);
  }
 
-const stoneMat=new THREE.MeshStandardMaterial({color:0x77796a,roughness:1,flatShading:true});
+const stoneMat=new THREE.MeshStandardMaterial({color:0x77796a,roughness:1,flatShading:false});
 for(let i=0;i<38;i++){
  const x=(Math.random()-.5)*size*.8,z=(Math.random()-.5)*size*.8;
- const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.25+Math.random()*.55,0),stoneMat);
+ const stone=new THREE.Mesh(new THREE.IcosahedronGeometry(.25+Math.random()*.55,1),stoneMat);
  stone.position.set(x,heightAt(x,z)+.15,z);stone.scale.y=.55;stone.rotation.set(Math.random(),Math.random(),Math.random());stone.castShadow=true;scene.add(stone);
 }
 
@@ -254,31 +254,31 @@ buildMilitaryCamp();
 const goblins=[];
 function makeGoblin(x,z,isBrute=false){
  const g=new THREE.Group();
- const skin=new THREE.MeshStandardMaterial({color:isBrute?0x657d3d:0x78934c,roughness:1,flatShading:true});
- const bellyMat=new THREE.MeshStandardMaterial({color:0x899e59,roughness:1,flatShading:true});
- const dark=new THREE.MeshStandardMaterial({color:0x35452c,roughness:1,flatShading:true});
+ const skin=new THREE.MeshStandardMaterial({color:isBrute?0x657d3d:0x78934c,roughness:1,flatShading:false});
+ const bellyMat=new THREE.MeshStandardMaterial({color:0x899e59,roughness:1,flatShading:false});
+ const dark=new THREE.MeshStandardMaterial({color:0x35452c,roughness:1,flatShading:false});
  const leather=new THREE.MeshStandardMaterial({color:0x59402b,roughness:1,flatShading:true});
  const cloth=new THREE.MeshStandardMaterial({color:0x766044,roughness:1,flatShading:true});
  const eye=new THREE.MeshStandardMaterial({color:0xe9d9a0,emissive:0x332200});
  const black=new THREE.MeshStandardMaterial({color:0x201c17,roughness:1});
  const mesh=(geo,mat,parent,pos,scale)=>{const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(scale)m.scale.set(...scale);parent.add(m);return m;};
  // Torso, shoulders, belly and a leather belt.
- mesh(new THREE.DodecahedronGeometry(.48,0),dark,g,[0,.91,0],[.82,1.12,.62]);
- mesh(new THREE.SphereGeometry(.32,6,4),bellyMat,g,[0,.88,.285],[1,.9,.72]);
+ mesh(new THREE.SphereGeometry(.48,10,8),dark,g,[0,.91,0],[.82,1.12,.62]);
+ mesh(new THREE.SphereGeometry(.32,10,8),bellyMat,g,[0,.88,.285],[1,.9,.72]);
  mesh(new THREE.BoxGeometry(.7,.12,.58),leather,g,[0,.53,0]);
- mesh(new THREE.DodecahedronGeometry(.12,0),dark,g,[0,.49,0],[1.5,.75,1.2]);
+ mesh(new THREE.SphereGeometry(.12,8,6),dark,g,[0,.49,0],[1.5,.75,1.2]);
  // Expressive goblin face based on the hand-drawn concept: broad skull,
  // long swept ears, heavy angry brows, narrow eyes and a hooked nose.
  const head=new THREE.Group();head.position.set(0,1.48,.02);g.add(head);
- const faceShadow=new THREE.MeshStandardMaterial({color:0x435334,roughness:1,flatShading:true});
- const noseMat=new THREE.MeshStandardMaterial({color:0x91a85d,roughness:1,flatShading:true});
+ const faceShadow=new THREE.MeshStandardMaterial({color:0x435334,roughness:1,flatShading:false});
+ const noseMat=new THREE.MeshStandardMaterial({color:0x91a85d,roughness:1,flatShading:false});
  const browMat=new THREE.MeshStandardMaterial({color:0x35402a,roughness:1,flatShading:true});
  const mouthMat=new THREE.MeshStandardMaterial({color:0x30251d,roughness:1});
  const eyeWhite=new THREE.MeshStandardMaterial({color:0xd9c99a,roughness:1});
  // Wide, slightly flattened cranium and strong square jaw.
- mesh(new THREE.DodecahedronGeometry(.39,0),skin,head,[0,.015,0],[1.12,1.02,.88]);
+ mesh(new THREE.SphereGeometry(.39,10,8),skin,head,[0,.015,0],[1.12,1.02,.88]);
  mesh(new THREE.BoxGeometry(.49,.25,.35),skin,head,[0,-.22,.105]);
- mesh(new THREE.DodecahedronGeometry(.22,0),noseMat,head,[0,-.17,.26],[1.2,.55,.72]);
+ mesh(new THREE.SphereGeometry(.22,9,7),noseMat,head,[0,-.17,.26],[1.2,.55,.72]);
  // Swept pointed ears, with darker inner planes.
  for(const side of [-1,1]){
   const ear=mesh(new THREE.ConeGeometry(.16,.78,5),skin,head,[side*.57,.035,-.015],[1,.72,.55]);
@@ -288,10 +288,10 @@ function makeGoblin(x,z,isBrute=false){
  }
  // Deep-set, narrow eyes; pupils look straight ahead.
  for(const side of [-1,1]){
-  mesh(new THREE.SphereGeometry(.105,6,4),faceShadow,head,[side*.17,.055,.292],[1.35,.78,.42]);
-  mesh(new THREE.SphereGeometry(.071,6,4),eyeWhite,head,[side*.17,.045,.326],[1.3,.72,.4]);
-  mesh(new THREE.SphereGeometry(.038,7,5),eye,head,[side*.16,.04,.354],[.8,1,.5]);
-  mesh(new THREE.SphereGeometry(.021,6,5),black,head,[side*.16,.04,.37],[.8,1,.5]);
+  mesh(new THREE.SphereGeometry(.105,9,7),faceShadow,head,[side*.17,.055,.292],[1.35,.78,.42]);
+  mesh(new THREE.SphereGeometry(.071,9,7),eyeWhite,head,[side*.17,.045,.326],[1.3,.72,.4]);
+  mesh(new THREE.SphereGeometry(.038,8,6),eye,head,[side*.16,.04,.354],[.8,1,.5]);
+  mesh(new THREE.SphereGeometry(.021,8,6),black,head,[side*.16,.04,.37],[.8,1,.5]);
   // Thick, sharply slanted eyebrows give the characteristic scowl.
   const brow=mesh(new THREE.CapsuleGeometry(.045,.19,3,5),browMat,head,[side*.17,.19,.33]);
   brow.rotation.z=side*.42;
@@ -300,7 +300,7 @@ function makeGoblin(x,z,isBrute=false){
  // Long hooked nose, projecting from the middle of the face.
  const bridge=mesh(new THREE.ConeGeometry(.105,.43,6),noseMat,head,[0,-.025,.37]);
  bridge.rotation.x=Math.PI/2;
- const noseTip=mesh(new THREE.DodecahedronGeometry(.105,0),noseMat,head,[0,-.205,.55],[.92,.72,1.05]);
+ const noseTip=mesh(new THREE.SphereGeometry(.105,8,6),noseMat,head,[0,-.205,.55],[.92,.72,1.05]);
  const nostrilMat=new THREE.MeshStandardMaterial({color:0x39452d,roughness:1});
  for(const side of [-1,1]){
   const nostril=mesh(new THREE.SphereGeometry(.026,6,4),nostrilMat,head,[side*.065,-.215,.622],[1,.55,.45]);
@@ -326,7 +326,7 @@ function makeGoblin(x,z,isBrute=false){
   upper.rotation.z=-side*.12;
   const elbow=new THREE.Group();elbow.position.set(0,-.42,.015);shoulder.add(elbow);
   mesh(new THREE.CapsuleGeometry(.095,.29,3,5),skin,elbow,[0,-.19,.015]);
-  mesh(new THREE.DodecahedronGeometry(.115,0),skin,elbow,[0,-.39,.075],[1,1,.9]);
+  mesh(new THREE.SphereGeometry(.115,8,6),skin,elbow,[0,-.39,.075],[1,1,.9]);
   mesh(new THREE.BoxGeometry(.16,.12,.2),leather,shoulder,[0,-.06,0]);
   arms.push({shoulder,elbow,side});
  }
@@ -499,7 +499,7 @@ const weapons={sword,mace:new THREE.Group(),knife:new THREE.Group(),bow:new THRE
 for(const [name,group] of Object.entries(weapons)){if(name!=='sword'){group.position.copy(sword.position);group.rotation.copy(sword.rotation);weaponArm.add(group);}}
 function weaponPart(group,geo,mat,pos){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);group.add(m);return m;}
 weaponPart(weapons.mace,new THREE.CylinderGeometry(.045,.055,.72,7),leatherMat,[0,.28,0]);
-weaponPart(weapons.mace,new THREE.DodecahedronGeometry(.19,0),darkSteelMat,[0,.72,0]);
+weaponPart(weapons.mace,new THREE.SphereGeometry(.19,10,8),darkSteelMat,[0,.72,0]);
 for(let i=0;i<6;i++){const a=i*Math.PI/3;weaponPart(weapons.mace,new THREE.ConeGeometry(.055,.15,4),steelMat,[Math.cos(a)*.17,.72,Math.sin(a)*.17]);}
 weaponPart(weapons.knife,new THREE.CylinderGeometry(.035,.045,.22,7),leatherMat,[0,-.02,0]);
 weaponPart(weapons.knife,new THREE.BoxGeometry(.045,.42,.025),steelMat,[0,.29,0]);
