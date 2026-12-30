@@ -952,6 +952,7 @@ function attack(){
 let networkPeer=null,networkConnection=null,networkActive=false,networkHost=false;
 let networkSendTimer=0,remoteAvatar=null,remotePlayerTarget=null;
 const networkStatus=document.querySelector('#network-status');
+const networkInfo=document.querySelector('#network-info');
 const roomCodeInput=document.querySelector('#room-code');
 function setNetworkStatus(message){if(networkStatus)networkStatus.textContent=message;}
 function networkSend(packet){if(networkConnection?.open){try{networkConnection.send(packet);}catch(error){setNetworkStatus('Ошибка отправки: '+error.message);}}}
@@ -975,6 +976,7 @@ function attachNetworkConnection(conn,hostSide){
   remoteAvatar=makeRemoteAvatar();
   remotePlayerTarget={position:new THREE.Vector3(camera.position.x,heightAt(camera.position.x,camera.position.z),camera.position.z),yaw:0};
   setNetworkStatus(hostSide?'Друг подключился · совместная игра':'Подключено к комнате · совместная игра');
+  if(networkInfo)networkInfo.textContent=hostSide?'СОЮЗНИК ПОДКЛЮЧЕН':'СОЕДИНЕНИЕ УСТАНОВЛЕНО';
   if(!started)beginGame();
  });
  conn.on('data',packet=>{
@@ -1039,7 +1041,7 @@ function createOnlineRoom(){
  const code='HORDE-'+Array.from(crypto.getRandomValues(new Uint8Array(4)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('');
  networkHost=true;networkActive=false;setNetworkStatus('Создаю комнату…');
  networkPeer=new window.Peer(code,{host:'0.peerjs.com',port:443,secure:true,debug:1});
- networkPeer.on('open',id=>{roomCodeInput.value=id;setNetworkStatus('Комната готова. Отправь другу код: '+id);beginGame();});
+ networkPeer.on('open',id=>{roomCodeInput.value=id;setNetworkStatus('Комната готова. Отправь другу код: '+id);if(networkInfo){networkInfo.innerHTML='КОМНАТА: <strong>'+id+'</strong> <button id="copy-room-code">КОПИРОВАТЬ</button>';networkInfo.querySelector('#copy-room-code').addEventListener('click',()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(id).then(()=>setNetworkStatus('Код комнаты скопирован.')).catch(()=>setNetworkStatus('Скопируй код вручную: '+id));else setNetworkStatus('Скопируй код вручную: '+id);});}beginGame();});
  networkPeer.on('connection',conn=>{
   if(networkConnection?.open){conn.close();return;}
   attachNetworkConnection(conn,true);
@@ -1178,10 +1180,10 @@ function animate(now){
   for(let i=arrowProjectiles.length-1;i>=0;i--){
    const shot=arrowProjectiles[i];shot.mesh.position.addScaledVector(shot.velocity,dt);shot.life-=dt;
    let hitIndex=-1;
-   for(let j=0;j<goblins.length;j++){
+   if(!networkActive||networkHost){for(let j=0;j<goblins.length;j++){
     const enemy=goblins[j],target=new THREE.Vector3(enemy.mesh.position.x,enemy.mesh.position.y+1.0,enemy.mesh.position.z);
     if(target.distanceTo(shot.mesh.position)<enemy.radius+.28){hitIndex=j;break;}
-   }
+   }}
    if(hitIndex>=0){
     const enemy=goblins[hitIndex];enemy.hp-=shot.damage;sound(115,.11,'square',.055,-45);spawnBlood(enemy);
     const away=shot.velocity.clone().setY(0).normalize();enemy.mesh.position.addScaledVector(away,.3);
