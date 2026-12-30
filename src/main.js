@@ -250,6 +250,45 @@ function buildMilitaryCamp(){
 }
 buildMilitaryCamp();
 
+// Sparse, rounded trees scattered across the field.
+{
+ const bark=new THREE.MeshStandardMaterial({color:0x68472f,roughness:1,flatShading:false});
+ const barkLight=new THREE.MeshStandardMaterial({color:0x876044,roughness:1,flatShading:false});
+ const leafMats=[
+  new THREE.MeshStandardMaterial({color:0x526f3c,roughness:1,flatShading:false}),
+  new THREE.MeshStandardMaterial({color:0x657f43,roughness:1,flatShading:false}),
+  new THREE.MeshStandardMaterial({color:0x7d8c4a,roughness:1,flatShading:false})
+ ];
+ const placed=[];
+ for(let attempt=0;attempt<900&&placed.length<16;attempt++){
+  const x=(Math.random()-.5)*size*.86,z=(Math.random()-.5)*size*.86;
+  if(Math.abs(z-riverCenterZ(x))<8)continue;
+  if(Math.hypot(x,z-8)<13)continue; // keep the starting area open
+  if(Math.hypot(x-5,z-1)<9)continue; // merchant area
+  if(Math.hypot(x-30,z+30)<19)continue; // military camp
+  if(placed.some(p=>Math.hypot(x-p.x,z-p.z)<10))continue;
+  const y=heightAt(x,z),height=3.6+Math.random()*1.5,radius=.95+Math.random()*.42;
+  const tree=new THREE.Group();
+  tree.position.set(x,y,z);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.19,.34,height*.72,8),bark);
+  trunk.position.y=height*.36;trunk.castShadow=true;trunk.receiveShadow=true;tree.add(trunk);
+  const branch=new THREE.Mesh(new THREE.CylinderGeometry(.09,.16,height*.34,7),barkLight);
+  branch.position.set(.28,height*.58,0);branch.rotation.z=-.48;branch.castShadow=true;tree.add(branch);
+  const crownY=height*.76;
+  const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(radius,1),leafMats[Math.floor(Math.random()*leafMats.length)]);
+  crown.position.set(0,crownY,0);crown.scale.set(1,1.12,.94);crown.castShadow=true;tree.add(crown);
+  for(let k=0;k<2;k++){
+   const puff=new THREE.Mesh(new THREE.IcosahedronGeometry(radius*.68,1),leafMats[Math.floor(Math.random()*leafMats.length)]);
+   const angle=k*Math.PI+Math.random()*.45;
+   puff.position.set(Math.cos(angle)*radius*.56,crownY-.18+Math.random()*.3,Math.sin(angle)*radius*.48);
+   puff.scale.set(1,.9,1);puff.castShadow=true;tree.add(puff);
+  }
+  scene.add(tree);
+  placed.push({x,z});
+  campObstacles.push({x,z,r:radius*.78,height:height*.72,baseY:y});
+ }
+}
+
 // Fully articulated low-poly goblins with walking and attack animations.
 const goblins=[];
 function makeGoblin(x,z,isBrute=false){
