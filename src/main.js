@@ -216,24 +216,63 @@ const groundCanvas=document.createElement('canvas');
   streak.position.set(x,baseHeightAt(x,z)-.16,z);streak.rotation.y=(Math.random()-.5)*.16;scene.add(streak);
  }
 
-const stoneMats=[
- new THREE.MeshStandardMaterial({color:0x777b70,roughness:1}),
- new THREE.MeshStandardMaterial({color:0x918c78,roughness:1}),
- new THREE.MeshStandardMaterial({color:0x656e68,roughness:1})
-];
-const stoneMat=stoneMats[0];
-for(let i=0;i<(isMobileDevice?38:62);i++){
- const x=(Math.random()-.5)*size*.82,z=(Math.random()-.5)*size*.82,r=.28+Math.random()*.68;
- const group=new THREE.Group(),y=heightAt(x,z);
- const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),stoneMats[Math.floor(Math.random()*stoneMats.length)]);
- rock.scale.set(1,.62+Math.random()*.35,.86);rock.rotation.set(Math.random()*.5,Math.random()*Math.PI,Math.random()*.35);rock.position.y=r*.32;rock.castShadow=true;group.add(rock);
- if(Math.random()>.38){
-  const chip=new THREE.Mesh(new THREE.IcosahedronGeometry(r*.48,1),stoneMats[Math.floor(Math.random()*stoneMats.length)]);
-  chip.position.set(r*.55,r*.18,r*.18);chip.scale.set(1,.7,.9);chip.castShadow=true;group.add(chip);
+// Low-poly field stones: a handful of shared, hand-shaped meshes rendered as instances.
+{
+ const stoneMats=[
+  new THREE.MeshStandardMaterial({color:0x77796f,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0x918b79,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0x626b66,roughness:1,flatShading:true}),
+  new THREE.MeshStandardMaterial({color:0x827b69,roughness:1,flatShading:true})
+ ];
+ const rockGeometries=[];
+ for(let variant=0;variant<6;variant++){
+  const geo=new THREE.IcosahedronGeometry(1,1);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+   const wave=Math.sin(x*13.7+variant*4.1)*Math.cos(z*11.3-y*7.9+variant*2.7);
+   const fine=Math.sin((x+y*1.7-z*.8)*23+variant*8.3);
+   const radius=1+wave*.105+fine*.035;
+   pos.setXYZ(i,x*radius,y*radius*(y<-.25?.78:1),z*radius);
+  }
+  pos.needsUpdate=true;geo.computeVertexNormals();rockGeometries.push(geo);
  }
- group.position.set(x,y,z);scene.add(group);
+ const maxInstances=isMobileDevice?90:150;
+ const batches=rockGeometries.map(geo=>stoneMats.map(mat=>{
+  const mesh=new THREE.InstancedMesh(geo,mat,maxInstances);
+  mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;
+ }));
+ const used=Array(rockGeometries.length).fill(0).map(()=>Array(stoneMats.length).fill(0));
+ const dummy=new THREE.Object3D();
+ const addStone=(x,y,z,sx,sy,sz,rx,ry,rz,shape,material)=>{
+  const batch=batches[shape][material],index=used[shape][material];
+  if(index>=maxInstances)return;
+  dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);
+  dummy.updateMatrix();batch.setMatrixAt(index,dummy.matrix);used[shape][material]++;
+ };
+ const stoneCount=isMobileDevice?38:62;
+ for(let i=0;i<stoneCount;i++){
+  const x=(Math.random()-.5)*size*.82,z=(Math.random()-.5)*size*.82;
+  const r=.34+Math.random()*.72,y=heightAt(x,z);
+  const shape=Math.floor(Math.random()*rockGeometries.length);
+  const material=Math.floor(Math.random()*stoneMats.length);
+  const sx=r*(.88+Math.random()*.34),sy=r*(.48+Math.random()*.25),sz=r*(.78+Math.random()*.38);
+  addStone(x,y+sy*.48,z,sx,sy,sz,(Math.random()-.5)*.16,Math.random()*Math.PI*2,(Math.random()-.5)*.14,shape,material);
+  // A few broken shoulders make clusters look like rock, not stacked spheres.
+  if(Math.random()>.48){
+   const chipR=r*(.22+Math.random()*.16);
+   const chipShape=Math.floor(Math.random()*rockGeometries.length);
+   addStone(x+(Math.random()-.5)*r*.9,y+sy*.72,z+(Math.random()-.5)*r*.75,
+    chipR,chipR*(.55+Math.random()*.25),chipR*.82,
+    (Math.random()-.5)*.3,Math.random()*Math.PI*2,(Math.random()-.5)*.25,
+    chipShape,Math.random()<.7?material:Math.floor(Math.random()*stoneMats.length));
+  }
+ }
+ for(let s=0;s<batches.length;s++)for(let m=0;m<batches[s].length;m++){
+  batches[s][m].count=used[s][m];batches[s][m].instanceMatrix.needsUpdate=true;
+ }
 }
-
+ 
 // A small wooden military outpost built into the uneven terrain.
 const campBarriers=[];
 const campObstacles=[];
